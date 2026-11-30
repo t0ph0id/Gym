@@ -243,6 +243,16 @@ data class LastWeights(
 )
 
 /**
+ * Only the entries of this [LastWeights] that are new or different from [before], to save with a
+ * merge: a finish then can't wipe entries this phone hadn't loaded yet (or that changed elsewhere).
+ */
+fun LastWeights.changesSince(before: LastWeights?): LastWeights = LastWeights(
+    weights = weights.filter { (k, v) -> before?.weights?.get(k) != v },
+    last = last.filter { (k, v) -> before?.last?.get(k) != v },
+    best = best.filter { (k, v) -> before?.best?.get(k) != v },
+)
+
+/**
  * One person's result for one exercise in one finished workout. Stored in
  * partnerships/{pid}/progress so the Progress charts don't need to read every workout's sets.
  */

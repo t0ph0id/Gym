@@ -186,7 +186,12 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     // ---- pairing ----
 
-    fun createPair(name: String) = busyTask { repo.createPartnership(uid, name.trim()) }
+    fun createPair(name: String) = busyTask {
+        // The write runs in the background: offline it waits for the server, but the app moves on
+        // straight away from the local copy (the profile now names the new pair).
+        val create = repo.preparePartnership(uid, name.trim())
+        task { create() }
+    }
 
     fun joinPair(name: String, code: String) = busyTask {
         repo.joinPartnership(uid, name.trim(), code)?.let { message.value = it }
@@ -344,9 +349,21 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     fun sets(wid: String): Flow<List<WorkoutSet>> = with(ctx) { repo.sets(currentPid, wid).safe(emptyList()) }
 
-    fun updateSet(wid: String, set: WorkoutSet) {
+    /** Saves what changed from [before] to [after] in a set (only those fields, see [GymRepository.updateSetFields]). */
+    fun updateSet(wid: String, before: WorkoutSet, after: WorkoutSet) {
+        if (after == before) return
         val pid = currentPid
-        task { repo.saveSet(pid, wid, set.copy(updatedBy = uid, updatedAt = nowMillis())) }
+        val me = uid
+        val now = nowMillis()
+        task {
+            repo.updateSetFields(pid, wid, after.id) {
+                if (after.weight != before.weight) "weight" to after.weight
+                if (after.reps != before.reps) "reps" to after.reps
+                if (after.done != before.done) "done" to after.done
+                "updatedBy" to me
+                "updatedAt" to now
+            }
+        }
     }
 
     fun addSet(workout: Workout, exercise: WorkoutExercise, member: String, existing: List<WorkoutSet>) {
@@ -394,12 +411,36 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
      * grip's last weight.
      */
     fun addGripVariant(workout: Workout, exercise: WorkoutExercise, grip: String) {
-        val pid = currentPid
         val copy = exercise.copy(id = newId(), grip = grip.trim().takeIf { it.isNotEmpty() })
-        val at = workout.exercises.indexOfFirst { it.id == exercise.id }.let { if (it < 0) workout.exercises.size else it + 1 }
-        val updated = workout.copy(exercises = workout.exercises.toMutableList().apply { add(at, copy) })
-        val sets = newSets(updated, copy, members(workout))
-        task { repo.updateWorkout(pid, workout.id, sets) { exercises(updated.exercises) } }
+        val sets = newSets(workout.copy(exercises = workout.exercises + copy), copy, members(workout))
+        editExercises(workout.id, sets) { list ->
+            val at = list.indexOfFirst { it.id == exercise.id }.let { if (it < 0) list.size else it + 1 }
+            list.toMutableList().apply { add(at, copy) }
+        }
+    }
+
+    /**
+     * Changes a workout's exercise list as it is on the server now (re-read first), not as this
+     * screen last showed it, so an exercise the other phone just added isn't dropped. Writes [sets]
+     * and deletes [deleteSetIds] in the same batch.
+     */
+    private fun editExercises(
+        wid: String,
+        sets: List<WorkoutSet> = emptyList(),
+        deleteSetIds: List<String> = emptyList(),
+        extra: dev.gitlive.firebase.firestore.FieldsAndValuesUpdateDSL.() -> Unit = {},
+        change: (List<WorkoutExercise>) -> List<WorkoutExercise>,
+    ) {
+        val pid = currentPid
+        task {
+            val current = repo.getWorkout(pid, wid) ?: return@task
+            val list = change(current.exercises)
+            if (list == current.exercises && sets.isEmpty() && deleteSetIds.isEmpty()) return@task
+            repo.updateWorkout(pid, wid, sets, deleteSetIds) {
+                exercises(list)
+                extra()
+            }
+        }
     }
 
     /**
@@ -418,7 +459,6 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     /** Changes where the whole workout happened. Exercises with their own gym keep it. */
     fun changeWorkoutGym(workout: Workout, sets: List<WorkoutSet>, gymId: String) {
         if (gymId == (workout.gymId ?: homeGymId())) return
-        val pid = currentPid
         val newGym = gyms.byId(gymId)
         val updated = workout.copy(
             gymId = gymId,
@@ -428,11 +468,10 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             },
         )
         val refilled = refillSets(workout, updated, sets)
-        task {
-            repo.updateWorkout(pid, workout.id, refilled) {
-                "gymId" to gymId
-                exercises(updated.exercises)
-            }
+        // Brands cleared on the list as it is now (an exercise added meanwhile is kept).
+        val cleared = updated.exercises.filter { e -> workout.exercises.first { it.id == e.id }.brand != e.brand }.map { it.id }.toSet()
+        editExercises(workout.id, refilled, extra = { "gymId" to gymId }) { list ->
+            list.map { if (it.id in cleared) it.copy(brand = null) else it }
         }
     }
 
@@ -449,7 +488,6 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         isometric: Boolean,
         grip: String?,
     ) {
-        val pid = currentPid
         val workoutGym = workout.gymId ?: homeGymId()
         val updated = workout.copy(
             exercises = workout.exercises.map {
@@ -465,7 +503,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         )
         if (updated == workout) return
         val refilled = refillSets(workout, updated, sets.filter { it.exerciseId == exerciseId })
-        task { repo.updateWorkout(pid, workout.id, refilled) { exercises(updated.exercises) } }
+        val changed = updated.exercises.first { it.id == exerciseId }
+        editExercises(workout.id, refilled) { list -> list.map { if (it.id == exerciseId) changed else it } }
     }
 
     /**
@@ -476,15 +515,20 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val pid = currentPid
         val now = nowMillis()
         task {
-            // Re-read the sets so a partner's last-second edit counts (falls back to what's on screen).
+            // Re-read the workout and its sets, so a partner's last-second exercise or edit counts
+            // (falls back to what's on screen), and a workout already finished isn't finished again.
+            val current = runCatching { repo.getWorkout(pid, workout.id) }.getOrNull() ?: workout
+            if (current.finishedAt != null) return@task
             val fresh = runCatching { repo.getSets(pid, workout.id) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: sets
-            val result = memory.value.finish(workout, fresh, now)
+            val mem = memory.value
+            val result = mem.finish(current, fresh, now)
             // A quick workout (no plan) still called "Workout" is named after what was trained ("Back & Biceps").
-            val name = if (workout.planId == null && workout.name == DEFAULT_WORKOUT_NAME) {
-                autoWorkoutName(workout, fresh, ownExercises.list.value.associate { exerciseKey(it.name) to it.toCatalog().muscle }) ?: workout.name
-            } else workout.name
-            val finished = workout.copy(finishedAt = now, prs = result.prs, name = name)
-            repo.finishWorkout(pid, finished, result.memory, result.progress)
+            val name = if (current.planId == null && current.name == DEFAULT_WORKOUT_NAME) {
+                autoWorkoutName(current, fresh, ownExercises.list.value.associate { exerciseKey(it.name) to it.toCatalog().muscle }) ?: current.name
+            } else current.name
+            val finished = current.copy(finishedAt = now, prs = result.prs, name = name)
+            val changes = result.memory.mapValues { (member, after) -> after.changesSince(mem.lastWeightsOf(member)) }
+            repo.finishWorkout(pid, finished, changes, result.progress)
         }
         rest.stop() // no point resting after the last set
         back()
@@ -500,13 +544,18 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             val workout = repo.getWorkout(pid, workoutId)?.takeIf { it.finishedAt != null } ?: return@task
             val sets = repo.getSets(pid, workoutId)
             val all = repo.getProgress(pid)
-            val r = memory.value.refinish(workout, sets, all)
+            // From the remembered weights as stored now, since the whole record is rewritten.
+            val r = freshMemory(pid).refinish(workout, sets, all)
             val oldPoints = all.filter { it.workoutId == workoutId }.associateBy { it.id }
             val upserts = r.upserts.filter { oldPoints[it.id] != it }
             if (upserts.isEmpty() && r.deleteIds.isEmpty() && r.memory.isEmpty() && r.prs == workout.prs) return@task
             repo.refinishWorkout(pid, workoutId, r.prs, r.memory, upserts, r.deleteIds)
         }
     }
+
+    /** Remembered weights read from Firestore just now (not the live copy, which may lag). */
+    private suspend fun freshMemory(pid: String) =
+        WeightMemory(repo.getLastWeights(pid), partnership.value?.homeGymId ?: HOME_GYM_ID)
 
     /** All progress records for the pair (oldest first), for the Progress tab and charts. */
     // Only listened to while the Progress tab or a chart is on screen (it grows with every workout).
@@ -576,9 +625,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val pid = currentPid
         val index = workout.exercises.indexOfFirst { it.id == exerciseId }
         val exercise = workout.exercises.getOrNull(index) ?: return
-        val remaining = workout.exercises.filter { it.id != exerciseId }
         val removedSets = sets.filter { it.exerciseId == exerciseId }
-        task { repo.updateWorkout(pid, workout.id, deleteSetIds = removedSets.map { it.id }) { exercises(remaining) } }
+        editExercises(workout.id, deleteSetIds = removedSets.map { it.id }) { list -> list.filter { it.id != exerciseId } }
         undoNotice.value = UndoNotice("${exercise.name} removed") {
             task {
                 // Re-insert into the workout as it is now (your partner may have changed it since).
@@ -592,18 +640,27 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     /** Moves an exercise up (-1) or down (+1) in the workout. */
     fun moveExercise(workout: Workout, exerciseId: String, delta: Int) {
-        val list = workout.exercises.toMutableList()
-        val i = list.indexOfFirst { it.id == exerciseId }
-        val j = i + delta
-        if (i < 0 || j !in list.indices) return
-        list.add(j, list.removeAt(i))
-        val pid = currentPid
-        task { repo.updateWorkout(pid, workout.id) { exercises(list) } }
+        editExercises(workout.id) { current ->
+            val list = current.toMutableList()
+            val i = list.indexOfFirst { it.id == exerciseId }
+            val j = i + delta
+            if (i >= 0 && j in list.indices) list.add(j, list.removeAt(i))
+            list
+        }
     }
 
     fun deleteWorkout(wid: String) {
         val pid = currentPid
-        task { repo.deleteWorkout(pid, wid) }
+        task {
+            // A finished one also wrote remembered weights, "Last time" and bests: go back to each
+            // setup's previous session (as if this workout had no exercises), then delete it.
+            val workout = repo.getWorkout(pid, wid)
+            if (workout?.finishedAt != null) {
+                val r = freshMemory(pid).refinish(workout.copy(exercises = emptyList()), emptyList(), repo.getProgress(pid))
+                if (r.memory.isNotEmpty()) repo.saveLastWeights(pid, r.memory)
+            }
+            repo.deleteWorkout(pid, wid)
+        }
         back()
     }
 

@@ -238,7 +238,7 @@ internal fun ExerciseCard(
                                     .then(
                                         if (hint == null) Modifier
                                         else Modifier.clickable {
-                                            hint.second.forEach { vm.updateSet(workout.id, it.copy(weight = hint.first)) }
+                                            hint.second.forEach { vm.updateSet(workout.id, it, it.copy(weight = hint.first)) }
                                         },
                                     )
                                     .padding(vertical = 2.dp),
@@ -253,7 +253,7 @@ internal fun ExerciseCard(
                         theirs.forEach { s ->
                             key(s.id) {
                                 SetRow(s, vm.nameOf(member), accent) { updated ->
-                                    vm.updateSet(workout.id, updated)
+                                    vm.updateSet(workout.id, s, updated)
                                     // U4: ticking a set off starts the rest timer on this phone.
                                     if (active && updated.done && !s.done) vm.rest.start()
                                 }

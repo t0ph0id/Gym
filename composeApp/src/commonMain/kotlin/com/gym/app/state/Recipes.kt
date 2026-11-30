@@ -56,6 +56,8 @@ class Recipes internal constructor(
     private fun fillPreview(pid: String, recipe: Recipe) {
         ctx.scope.launch(Dispatchers.Default) {
             val preview = fetchLinkPreview(http, recipe.url) ?: return@launch
+            // Removed while the page loaded: nothing to fill in (and no "not found" error).
+            if (list.value.none { it.id == recipe.id }) return@launch
             ctx.task {
                 ctx.repo.setRecipePreview(
                     pid, recipe.id,

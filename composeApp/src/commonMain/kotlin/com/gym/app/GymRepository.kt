@@ -65,20 +65,25 @@ class GymRepository {
     fun partnership(pid: String): Flow<Partnership?> =
         pairRef(pid).snapshots.map { if (it.exists) it.data<Partnership>() else null }
 
-    /** Creates a new pair with just this user in it and returns its invite code. */
-    suspend fun createPartnership(uid: String, name: String): String {
+    /**
+     * Picks a free invite code and returns the write that creates a pair with just this user in it:
+     * pair, home gym, invite and profile together in one batch. The caller runs it in the background,
+     * since offline it only completes once the server confirms (the app moves on from the local cache).
+     */
+    suspend fun preparePartnership(uid: String, name: String): suspend () -> Unit {
         var code: String
         do {
             code = newInviteCode()
         } while (inviteRef(code).get().exists)
         val pid = newId()
-        pairRef(pid).set(
-            Partnership(id = pid, code = code, members = listOf(uid), names = mapOf(uid to name), gymsSeeded = true)
-        )
-        gymsRef(pid).document(HOME_GYM_ID).set(DEFAULT_HOME_GYM)
-        inviteRef(code).set(Invite(pid))
-        userRef(uid).set(UserProfile(uid = uid, name = name, partnershipId = pid))
-        return code
+        return {
+            val batch = db.batch()
+            batch.set(pairRef(pid), Partnership(id = pid, code = code, members = listOf(uid), names = mapOf(uid to name), gymsSeeded = true))
+            batch.set(gymsRef(pid).document(HOME_GYM_ID), DEFAULT_HOME_GYM)
+            batch.set(inviteRef(code), Invite(pid))
+            batch.set(userRef(uid), UserProfile(uid = uid, name = name, partnershipId = pid))
+            batch.commit()
+        }
     }
 
     /** Returns null on success, or a message to show. */
@@ -87,19 +92,22 @@ class GymRepository {
         val invite = inviteRef(code).get()
         if (!invite.exists) return "No pair found with code $code"
         val pid = invite.data<Invite>().partnershipId
-        val snap = pairRef(pid).get()
-        if (!snap.exists) return "That pair no longer exists"
-        val pair = snap.data<Partnership>()
-        if (uid !in pair.members) {
-            if (pair.members.size >= 2) return "That pair already has two people"
+        // In a transaction, so two people joining at the same moment can't both get in.
+        val problem = db.runTransaction {
+            val snap = get(pairRef(pid))
+            if (!snap.exists) return@runTransaction "That pair no longer exists"
+            val pair = snap.data<Partnership>()
+            if (uid in pair.members) return@runTransaction null
+            if (pair.members.size >= 2) return@runTransaction "That pair already has two people"
             // Only touch members/names: the security rules reject a newcomer changing anything else.
             val members: List<String> = pair.members + uid
-            val names: Map<String, String> = pair.names + Pair(uid, name)
-            pairRef(pid).updateFields {
+            updateFields(pairRef(pid)) {
                 "members" to members
-                "names" to names
+                "names.$uid" to name
             }
+            null
         }
+        if (problem != null) return problem
         userRef(uid).set(UserProfile(uid = uid, name = name, partnershipId = pid))
         return null
     }
@@ -347,26 +355,46 @@ class GymRepository {
     suspend fun saveSet(pid: String, wid: String, set: WorkoutSet) =
         setsRef(pid, wid).document(set.id).set(set)
 
+    /** Changes only these fields of a set, so the other phone's edit to another field isn't lost. */
+    suspend fun updateSetFields(pid: String, wid: String, setId: String, fields: FieldsAndValuesUpdateDSL.() -> Unit) =
+        setsRef(pid, wid).document(setId).updateFields(fields)
+
     suspend fun deleteSet(pid: String, wid: String, setId: String) =
         setsRef(pid, wid).document(setId).delete()
 
-    /** Marks the workout finished; stores each partner's memory and the progress records. */
+    /**
+     * Marks the workout finished (with its final name); stores each partner's memory and the progress
+     * records. [changesByUid] holds only new or changed entries (see [changesSince]) and is merged in,
+     * so remembered weights this phone hadn't loaded are kept.
+     */
     suspend fun finishWorkout(
         pid: String,
         workout: Workout,
-        weightsByUid: Map<String, LastWeights>,
+        changesByUid: Map<String, LastWeights>,
         progress: List<ProgressPoint>,
     ) {
         val batch = db.batch()
-        // Only these two fields: a full rewrite could drop an exercise the partner just added.
+        // Only these fields: a full rewrite could drop an exercise the partner just added.
         batch.updateFields(workoutsRef(pid).document(workout.id)) {
             "finishedAt" to workout.finishedAt
+            "name" to workout.name
             "prs".to(MapSerializer(String.serializer(), ListSerializer(String.serializer())), workout.prs)
         }
-        for ((uid, weights) in weightsByUid) {
-            batch.set(lastWeightsRef(pid).document(uid), weights)
+        for ((uid, changes) in changesByUid) {
+            batch.set(lastWeightsRef(pid).document(uid), changes, merge = true)
         }
         for (p in progress) batch.set(progressRef(pid).document(p.id), p)
+        batch.commit()
+    }
+
+    /** Everyone's remembered weights as stored now (server when online), for recalculations. */
+    suspend fun getLastWeights(pid: String): Map<String, LastWeights> =
+        lastWeightsRef(pid).get().documents.associate { it.id to it.data<LastWeights>() }
+
+    /** Replaces these people's remembered weights (worked out from [getLastWeights] just before). */
+    suspend fun saveLastWeights(pid: String, weightsByUid: Map<String, LastWeights>) {
+        val batch = db.batch()
+        for ((uid, weights) in weightsByUid) batch.set(lastWeightsRef(pid).document(uid), weights)
         batch.commit()
     }
 
@@ -400,10 +428,8 @@ class GymRepository {
     suspend fun renameSelf(uid: String, name: String, profile: UserProfile) {
         userRef(uid).set(profile.copy(name = name))
         val pid = profile.partnershipId ?: return
-        val snap = pairRef(pid).get()
-        if (!snap.exists) return
-        val names: Map<String, String> = snap.data<Partnership>().names + Pair(uid, name)
-        pairRef(pid).updateFields { "names" to names }
+        // Just my entry, so a rename on the other phone at the same time isn't overwritten.
+        pairRef(pid).updateFields { "names.$uid" to name }
     }
 
     /** Deletes the workout with its sets and progress records. */

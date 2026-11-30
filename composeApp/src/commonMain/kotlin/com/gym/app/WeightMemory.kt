@@ -12,6 +12,9 @@ class WeightMemory(
     private val homeGymId: String,
     private val notesByMember: Map<String, Map<String, String>> = emptyMap(),
 ) {
+    /** [member]'s remembered weights as loaded (null if not loaded or never saved). */
+    fun lastWeightsOf(member: String): LastWeights? = byMember[member]
+
     /** Where this exercise was actually done. */
     fun gymOf(workout: Workout, ex: WorkoutExercise): String = ex.gymId ?: workout.gymId ?: homeGymId
 
