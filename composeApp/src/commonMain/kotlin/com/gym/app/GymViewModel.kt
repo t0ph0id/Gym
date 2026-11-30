@@ -298,7 +298,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val workout = Workout(
             id = newId(),
             planId = plan?.id,
-            name = plan?.name ?: "Workout",
+            name = plan?.name ?: DEFAULT_WORKOUT_NAME,
             gymId = gymId,
             exercises = plan?.exercises.orEmpty().map {
                 WorkoutExercise(
@@ -479,7 +479,11 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             // Re-read the sets so a partner's last-second edit counts (falls back to what's on screen).
             val fresh = runCatching { repo.getSets(pid, workout.id) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: sets
             val result = memory.value.finish(workout, fresh, now)
-            val finished = workout.copy(finishedAt = now, prs = result.prs)
+            // A quick workout still called "Workout" is named after what was trained ("Back & Biceps").
+            val name = if (workout.name == DEFAULT_WORKOUT_NAME) {
+                autoWorkoutName(workout, fresh, ownExercises.list.value.associate { exerciseKey(it.name) to it.toCatalog().muscle }) ?: workout.name
+            } else workout.name
+            val finished = workout.copy(finishedAt = now, prs = result.prs, name = name)
             repo.finishWorkout(pid, finished, result.memory, result.progress)
         }
         rest.stop() // no point resting after the last set

@@ -19,10 +19,10 @@ import kotlinx.datetime.toLocalDateTime
 // ---- charts ----
 
 /** What a progress chart plots. */
-enum class Metric(val label: String, val unit: String) {
-    TopSet("Top set", "kg"),
-    OneRepMax("Est. 1-rep max", "kg"),
-    Volume("Volume", "kg"),
+enum class Metric(val label: String, val unit: String, val short: String) {
+    TopSet("Top set", "kg", "Top set"),
+    OneRepMax("Est. 1-rep max", "kg", "1RM"),
+    Volume("Volume", "kg", "Volume"),
 }
 
 /**
@@ -41,10 +41,10 @@ fun ProgressPoint.value(metric: Metric): Double? = when (metric) {
     Metric.Volume -> volume.takeIf { it > 0 }
 }
 
-enum class ChartRange(val label: String, val days: Int?) {
-    ThreeMonths("3 months", 91),
-    Year("1 year", 365),
-    All("All", null),
+enum class ChartRange(val label: String, val days: Int?, val short: String) {
+    ThreeMonths("3 months", 91, "3 mo"),
+    Year("1 year", 365, "1 yr"),
+    All("All", null, "All"),
 }
 
 fun List<ProgressPoint>.within(range: ChartRange, now: Long): List<ProgressPoint> {
@@ -103,4 +103,34 @@ fun positionOf(member: String, workout: Workout, sets: List<WorkoutSet>, now: Lo
             .minByOrNull { it.order } ?: last
     } else last
     return Position(exercise.id, exercise.name, current.order + 1, last.updatedAt)
+}
+
+/**
+ * Labels under the History heatmap's week columns: the Monday's day of the month, plus the month
+ * where it changes (and on the first column), e.g. ("26", "Oct"), ("2", "Nov"), ("9", null).
+ */
+fun weekLabels(weeks: List<CalendarWeek>): List<Pair<String, String?>> = weeks.mapIndexed { i, w ->
+    val day = w.monday.toString().takeLast(2).trimStart('0')
+    val month = w.monday.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
+    day to month.takeIf { i == 0 || weeks[i - 1].monday.month != w.monday.month }
+}
+
+/** The name a quick workout starts with; it's replaced by [autoWorkoutName] when finished. */
+const val DEFAULT_WORKOUT_NAME = "Workout"
+
+/**
+ * A name for a finished workout from what was trained: the muscle groups with the most ticked sets
+ * (up to three, each at least a quarter of all sets), e.g. "Back & Biceps". "Cardio" when only the
+ * warm-up/cool-down was done; null when there's nothing to go on.
+ */
+fun autoWorkoutName(workout: Workout, sets: List<WorkoutSet>, own: Map<String, Muscle> = emptyMap()): String? {
+    val regionOf = workout.exercises.associate { ex -> ex.id to (targetOf(ex.name, own)?.region ?: muscleOf(ex.name, own)) }
+    val perRegion = sets.filter { it.done }.mapNotNull { regionOf[it.exerciseId] }
+        .filter { it in PLANNED_MUSCLES }.groupingBy { it }.eachCount()
+    val total = perRegion.values.sum()
+    if (total == 0) return if (!workout.warmUp.isEmpty || !workout.mobility.isEmpty) "Cardio" else null
+    val main = perRegion.entries.filter { it.value * 4 >= total }
+        .sortedWith(compareByDescending<Map.Entry<Muscle, Int>> { it.value }.thenBy { PLANNED_MUSCLES.indexOf(it.key) })
+        .take(3).map { it.key }
+    return planName(main)
 }

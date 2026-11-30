@@ -75,6 +75,7 @@ import com.gym.app.matches
 import com.gym.app.exerciseLabel
 import com.gym.app.nowMillis
 import com.gym.app.workoutCalendar
+import com.gym.app.weekLabels
 import com.gym.app.Partnership
 import com.gym.app.Plan
 import com.gym.app.Screen
@@ -446,7 +447,9 @@ private fun WeekCalendar(history: List<Workout>) {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(14.dp))
                     }
                 }
-                weeks.forEach { week ->
+                val labels = weekLabels(weeks)
+                weeks.forEachIndexed { i, week ->
+                    val current = i == weeks.lastIndex
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         week.perDay.forEach { n ->
                             Box(Modifier.size(14.dp).background(if (n > 0) filled else empty, RoundedCornerShape(3.dp)))
@@ -454,8 +457,18 @@ private fun WeekCalendar(history: List<Workout>) {
                         Text(
                             "${week.total}",
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                             color = if (week.total > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // Which week: the Monday's date, with the month where it changes; this week in colour.
+                        val (day, month) = labels[i]
+                        Text(
+                            day,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(month.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

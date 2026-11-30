@@ -2,7 +2,6 @@ package com.gym.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,6 +21,9 @@ import com.gym.app.value
 import com.gym.app.within
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -181,27 +183,40 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(16.dp)) {
                         // U7: what to plot, and over which period.
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // One scrolling row: what to plot | over which period.
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Metric.entries.forEach { m ->
-                                FilterChip(metric == m, onClick = { metric = m }, label = { Text(m.label) })
+                                FilterChip(metric == m, onClick = { metric = m }, label = { Text(m.short) })
                             }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
                             ChartRange.entries.forEach { r ->
-                                FilterChip(range == r, onClick = { range = r }, label = { Text(r.label) })
+                                FilterChip(range == r, onClick = { range = r }, label = { Text(r.short) })
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                         val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
                         val inRange = shown.within(range, now)
-                        ProgressChart(
+                        val sessionCount = inRange.map { it.workoutId }.distinct().size
+                        if (sessionCount in 1..2) {
+                            // Too few points for a line: the sessions are listed below anyway.
+                            Text(
+                                "The chart starts after 3 sessions (${if (sessionCount == 1) "1 so far" else "2 so far"}); each one is listed below.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        } else ProgressChart(
                             series = members.mapIndexed { i, m -> colors[i % 2] to inRange.filter { it.uid == m && it.value(metric) != null } },
                             metric = metric,
                             selected = selected,
                             onSelect = { selected = it },
                             modifier = Modifier.fillMaxWidth().height(200.dp),
                         )
-                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (sessionCount !in 1..2) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             members.forEachIndexed { i, m ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(10.dp).background(colors[i % 2], CircleShape))
@@ -211,7 +226,7 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
                             }
                         }
                         // The tapped point, or a hint.
-                        Text(
+                        if (sessionCount !in 1..2) Text(
                             selected?.let { p ->
                                 "${vm.nameOf(p.uid)} · ${formatDateTime(p.at).substringBefore(",")}: " +
                                     "${metric.label.lowercase()} ${formatWeight(p.value(metric))} kg · top ${p.topLabel()} · " +
@@ -221,7 +236,7 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
                             color = if (selected != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),
                         )
-                        if (metric == Metric.OneRepMax) {
+                        if (metric == Metric.OneRepMax && sessionCount !in 1..2) {
                             Text(
                                 "Estimated from your top set (Epley formula), so less exact above about 12 reps.",
                                 style = MaterialTheme.typography.labelSmall,
@@ -279,10 +294,13 @@ private fun ProgressChart(
     val maxT = pts.maxOf { it.at }
     val grid = MaterialTheme.colorScheme.outlineVariant
     val label: (Double) -> String = { if (metric == Metric.Volume) formatVolume(it).removeSuffix(" kg") else formatWeight(it) }
-    Row(modifier) {
+    val axisText = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier) {
+    Row(Modifier.weight(1f)) {
         Column(Modifier.width(44.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(label(maxV), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(label(minV), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label(maxV), style = MaterialTheme.typography.labelSmall, color = axisText)
+            if (maxV != minV) Text(label((maxV + minV) / 2), style = MaterialTheme.typography.labelSmall, color = axisText)
+            Text(label(minV), style = MaterialTheme.typography.labelSmall, color = axisText)
         }
         var canvasSize by remember { mutableStateOf(IntSize.Zero) }
         val density = LocalDensity.current
@@ -306,6 +324,7 @@ private fun ProgressChart(
                 },
         ) {
             drawLine(grid, Offset(0f, pad), Offset(size.width, pad))
+            drawLine(grid, Offset(0f, size.height / 2), Offset(size.width, size.height / 2))
             drawLine(grid, Offset(0f, size.height - pad), Offset(size.width, size.height - pad))
             series.forEach { (color, list) ->
                 val sorted = list.sortedBy { it.at }
@@ -329,7 +348,18 @@ private fun ProgressChart(
             }
         }
     }
+    // Unit under the values; first and last date under the line.
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(metric.unit, Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = axisText)
+        Text(shortDate(minT), style = MaterialTheme.typography.labelSmall, color = axisText)
+        Spacer(Modifier.weight(1f))
+        if (maxT != minT) Text(shortDate(maxT), style = MaterialTheme.typography.labelSmall, color = axisText)
+    }
+    }
 }
+
+/** "29 Nov" */
+private fun shortDate(millis: Long): String = formatDateTime(millis).substringBefore(",").substringAfter(" ")
 
 /** Shown at the top of a finished workout: duration, and per person sets, volume and new bests. */
 @Composable
