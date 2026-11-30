@@ -87,9 +87,11 @@ class GripAmendTest {
         val next = Workout(id = "n", gymId = "home", startedAt = 200)
         assertEquals(15.0, after.weight(chris, next, wide.copy(grip = "V-handle")))
         assertEquals(12.5, after.weight(chris, next, wide), "back to the earlier wide-grip session")
-        assertNull(after.lastTime(chris, next, wide))
+        // "Last time" goes back to that session too, as its top set.
+        assertEquals(Performance(listOf(SetRecord(12.5, null)), 50), after.lastTime(chris, next, wide))
         // Without the earlier session, the wide grip is forgotten.
         val r2 = WeightMemory(atFinish.memory, "home").refinish(amended, sets, atFinish.progress)
         assertNull(WeightMemory(r2.memory, "home").weight(chris, next, wide))
+        assertNull(WeightMemory(r2.memory, "home").lastTime(chris, next, wide))
     }
 }

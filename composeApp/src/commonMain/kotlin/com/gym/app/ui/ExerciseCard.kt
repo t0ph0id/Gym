@@ -193,7 +193,7 @@ internal fun ExerciseCard(
                 )
             }
             if (addingGrip) {
-                AnotherGripDialog(exercise, onDismiss = { addingGrip = false }) { grip ->
+                AnotherGripDialog(exercise.name, exercise.grip, onDismiss = { addingGrip = false }) { grip ->
                     addingGrip = false
                     vm.addGripVariant(workout, exercise, grip)
                 }
@@ -319,7 +319,7 @@ internal fun CollapsedExerciseCard(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(exerciseLabel(exercise.name, grip = exercise.grip), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(exerciseLabel(exercise.name, exercise.isometric, exercise.grip), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     members.mapNotNull { m ->
                         val theirs = sets.filter { it.uid == m }
@@ -380,7 +380,7 @@ internal fun FinishedExerciseCard(
                             append(
                                 if (done.isEmpty()) "no sets"
                                 // No-break spaces keep "40 × 12" together when the line wraps.
-                                else done.joinToString(" · ") { s -> setLabel(s.weight ?: 0.0, s.reps, exercise.isometric).replace(" ", "\u00A0") },
+                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.isometric).replace(" ", "\u00A0") },
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,

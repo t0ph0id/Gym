@@ -94,6 +94,8 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
     var picking by remember { mutableStateOf(false) }
     var swappingIndex by remember { mutableStateOf<Int?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    /** Index of the exercise getting another grip, while its grip is being picked. */
+    var gripFor by remember { mutableStateOf<Int?>(null) }
 
     // Unsaved changes? Then Back asks first instead of silently throwing them away.
     val dirty = name != original?.name.orEmpty() || exercises.toList() != original?.exercises.orEmpty() ||
@@ -160,7 +162,7 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
                     onChange = { exercises[i] = it },
                     onSwap = { swappingIndex = i },
                     onRemove = { exercises.removeAt(i) },
-                    onAnotherGrip = { exercises.add(i + 1, ex.copy(id = newId(), grip = null)) },
+                    onAnotherGrip = { gripFor = i },
                     onMove = { delta -> val j = i + delta; if (j in exercises.indices) exercises.add(j, exercises.removeAt(i)) },
                     canMoveUp = i > 0,
                     canMoveDown = i < exercises.lastIndex,
@@ -227,6 +229,15 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
                 names.firstOrNull()?.let { n -> if (i in exercises.indices) exercises[i] = exercises[i].copy(name = n) }
             },
         )
+    }
+
+    gripFor?.let { i ->
+        val ex = exercises.getOrNull(i)
+        if (ex == null) gripFor = null
+        else AnotherGripDialog(ex.name, ex.grip, onDismiss = { gripFor = null }) { grip ->
+            gripFor = null
+            exercises.add(i + 1, ex.copy(id = newId(), grip = grip.trim()))
+        }
     }
 
     if (confirmDiscard) {
@@ -305,7 +316,7 @@ private fun ExerciseEditor(
                             leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
                             onClick = { menu = false; onMove(1) },
                         )
-                        DropdownMenuItem(
+                        if (showGrip) DropdownMenuItem(
                             text = { Text("Add another grip") },
                             leadingIcon = { Icon(Icons.Default.Add, null) },
                             onClick = { menu = false; onAnotherGrip() },

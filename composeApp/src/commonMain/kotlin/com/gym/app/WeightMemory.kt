@@ -223,12 +223,18 @@ class WeightMemory(
             val last = existing.last.toMutableMap()
             // Setups this workout wrote at finish but no longer has (its grip, brand or type was changed
             // afterwards): go back to that setup's previous session, or forget it if there was none.
+            // Progress records keep only the top set, so "Last time" comes back as that one set.
             val current = workout.exercises.flatMap { weightKeys(it.name, gymOf(workout, it), it.brand, it.isometric, it.grip) }.toSet()
             for (key in last.filterValues { it.at == at }.keys - current) {
-                last.remove(key)
                 val before = others.filter { p -> p.uid == member && p.at < at && p.topWeight != null && key in weightKeys(p.exercise, p.gymId, p.brand, p.isometric, p.grip) }
                     .maxByOrNull { it.at }
-                if (before != null) weights[key] = before.topWeight!! else weights.remove(key)
+                if (before != null) {
+                    weights[key] = before.topWeight!!
+                    last[key] = Performance(listOf(SetRecord(before.topWeight, before.topReps)), before.at)
+                } else {
+                    weights.remove(key)
+                    last.remove(key)
+                }
             }
             for (ex in workout.exercises) {
                 if (exerciseKey(ex.name).isEmpty()) continue

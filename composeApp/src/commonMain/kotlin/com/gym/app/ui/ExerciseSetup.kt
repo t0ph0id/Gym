@@ -136,16 +136,19 @@ internal fun ExerciseSetupDialog(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GripChooser(grip: String, exclude: String? = null, onChange: (String) -> Unit) {
-    val custom = grip.isNotBlank() && GRIP_SUGGESTIONS.none { it.equals(grip.trim(), ignoreCase = true) }
+    // The "Other" field keeps what's typed (even when it spells a chip's name); picking a chip clears it.
+    var other by remember {
+        mutableStateOf(grip.takeIf { g -> g.isNotBlank() && GRIP_SUGGESTIONS.none { it.equals(g.trim(), ignoreCase = true) } }.orEmpty())
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (exclude == null) FilterChip(grip.isBlank(), onClick = { onChange("") }, label = { Text("Not set") })
+        if (exclude == null) FilterChip(grip.isBlank(), onClick = { other = ""; onChange("") }, label = { Text("Not set") })
         GRIP_SUGGESTIONS.filterNot { it.equals(exclude, ignoreCase = true) }.forEach { g ->
-            FilterChip(grip.trim().equals(g, ignoreCase = true), onClick = { onChange(g) }, label = { Text(g) })
+            FilterChip(other.isBlank() && grip.trim().equals(g, ignoreCase = true), onClick = { other = ""; onChange(g) }, label = { Text(g) })
         }
     }
     OutlinedTextField(
-        value = if (custom) grip else "",
-        onValueChange = { onChange(it.take(30)) },
+        value = other,
+        onValueChange = { other = it.take(30); onChange(other) },
         placeholder = { Text("Other, e.g. Close-grip bar") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -155,7 +158,7 @@ internal fun GripChooser(grip: String, exclude: String? = null, onChange: (Strin
 
 /** "Add another grip": picks the grip for a second round of [exercise] (anything but its current one). */
 @Composable
-internal fun AnotherGripDialog(exercise: WorkoutExercise, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+internal fun AnotherGripDialog(name: String, currentGrip: String?, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var grip by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -163,12 +166,12 @@ internal fun AnotherGripDialog(exercise: WorkoutExercise, onDismiss: () -> Unit,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Adds ${exercise.name} again below, with its own weights." +
-                        if (exercise.grip == null) " Set this one's grip from its setup line too." else "",
+                    "Adds $name again below, with its own weights." +
+                        if (currentGrip == null) " Set this one's grip from its setup line too." else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                GripChooser(grip, exclude = exercise.grip ?: "") { grip = it }
+                GripChooser(grip, exclude = currentGrip ?: "") { grip = it }
             }
         },
         confirmButton = { TextButton(onClick = { onAdd(grip) }, enabled = grip.isNotBlank()) { Text("Add") } },

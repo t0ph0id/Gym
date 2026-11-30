@@ -80,7 +80,8 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     var folded by remember {
         mutableStateOf(platform.loadSetting(FOLDED_SETTING)?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet())
     }
-    val now = remember { nowMillis() }
+    // Refreshed with the records, so a new month is picked up without leaving the tab.
+    val now = remember(points) { nowMillis() }
     val who = if (both && members.size > 1) members else listOf(vm.uid)
     val summary = remember(points, rows, who) { monthSummary(points, progressRows(points, who, own), who, now) }
     val kind = when (filter) { "up" -> TrendKind.Up; "new" -> TrendKind.New; else -> null }

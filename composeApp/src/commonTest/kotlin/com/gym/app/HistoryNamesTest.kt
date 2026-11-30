@@ -33,6 +33,11 @@ class HistoryNamesTest {
     }
 
     @Test
+    fun setLabelKeepsBodyweightAsReps() {
+        assertEquals("12 reps", setLabel(null, 12, false))
+    }
+
+    @Test
     fun cardioOnlyOrNothing() {
         val cardio = Workout(id = "w", warmUp = Circuit(listOf("Elliptical"), minutes = mapOf("elliptical" to 20)))
         assertEquals("Cardio", autoWorkoutName(cardio, emptyList()))

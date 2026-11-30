@@ -53,9 +53,9 @@ fun SwipeBackHandler(enabled: Boolean, onBack: () -> Unit) {
 
 /**
  * Goes back when a finger starts at the left edge and drags right, like iPhone apps. It asks the newest
- * [SwipeBackHandler], so screens can confirm first. It only watches
- * (nothing is taken from the screens underneath) until the swipe is long enough, so lists still
- * scroll and fields still take taps, and a mostly vertical drag is left alone.
+ * [SwipeBackHandler], so screens can confirm first. It only watches (nothing is taken from the
+ * screens underneath) until the swipe is long enough; a drag that something on screen used (a chip
+ * row scrolling sideways) or a mostly vertical one is left alone.
  */
 fun Modifier.edgeSwipeBack(): Modifier = composed {
     pointerInput(Unit) {
@@ -68,9 +68,11 @@ fun Modifier.edgeSwipeBack(): Modifier = composed {
             var dx = 0f
             var dy = 0f
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
+                // Final pass: after the screen has had the event, so a row or list that scrolled with
+                // this drag has consumed it, and then it's theirs, not a back swipe.
+                val event = awaitPointerEvent(PointerEventPass.Final)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
+                if (!change.pressed || change.isConsumed) break
                 val d = change.positionChange()
                 dx += d.x
                 dy += d.y
