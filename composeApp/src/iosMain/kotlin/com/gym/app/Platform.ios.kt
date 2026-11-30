@@ -12,6 +12,9 @@ import kotlin.random.Random
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
+/** iPhone apps go back with a swipe from the left edge (see [edgeSwipeBack]). */
+actual val swipeFromEdgeGoesBack: Boolean = true
+
 /** Cryptographically strong randomness from the iOS Security framework. */
 @OptIn(ExperimentalForeignApi::class)
 private object SecureRandom : Random() {

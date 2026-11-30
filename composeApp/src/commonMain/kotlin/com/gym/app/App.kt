@@ -128,13 +128,15 @@ private fun Root(vm: GymViewModel) {
                 OnboardingScreen(vm, session.profile?.name ?: vm.googleDisplayName())
             else -> {
                 PlatformBackHandler(enabled = vm.stack.size > 1) { vm.back() }
-                when (val screen = vm.stack.last()) {
-                    Screen.Home -> HomeScreen(vm)
-                    is Screen.EditPlan -> PlanEditorScreen(vm, screen.planId)
-                    is Screen.Workout -> WorkoutScreen(vm, screen.workoutId)
-                    Screen.Gyms -> GymsScreen(vm)
-                    Screen.Settings -> SettingsScreen(vm)
-                    is Screen.Progress -> ProgressScreen(vm, screen.exerciseKey)
+                Box(if (swipeFromEdgeGoesBack) Modifier.edgeSwipeBack(vm.stack.size > 1) { vm.back() } else Modifier) {
+                    when (val screen = vm.stack.last()) {
+                        Screen.Home -> HomeScreen(vm)
+                        is Screen.EditPlan -> PlanEditorScreen(vm, screen.planId)
+                        is Screen.Workout -> WorkoutScreen(vm, screen.workoutId)
+                        Screen.Gyms -> GymsScreen(vm)
+                        Screen.Settings -> SettingsScreen(vm)
+                        is Screen.Progress -> ProgressScreen(vm, screen.exerciseKey)
+                    }
                 }
             }
         }

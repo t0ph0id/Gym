@@ -206,6 +206,7 @@ class IosAppPlatform : AppPlatform {
 
     // ---- text shared into the app (needs a share extension; not there yet) ----
 
+    override val canReceiveShares: Boolean get() = false
     private val shared = MutableStateFlow<String?>(null)
     override val sharedText: StateFlow<String?> = shared
     override fun consumeSharedText() {

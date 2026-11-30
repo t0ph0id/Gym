@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.items
+import com.gym.app.formatDuration
 import com.gym.app.GymViewModel
 import com.gym.app.Loading
 import com.gym.app.LocalAppPlatform
@@ -97,6 +100,12 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
     val outsider = remember(partnership, workout?.people) { vm.members().drop(1).firstOrNull { workout?.includes(it) == false } }
     val starter = rememberWorkoutStarter(vm)
     val active = workout?.finishedAt == null
+    // A finished workout opens read-only (no stray edits while looking back); Edit unlocks it.
+    var editing by rememberSaveable(workoutId) { mutableStateOf(false) }
+    val readOnly = !active && !editing
+    // Live: how long it's been running, updated every half minute.
+    var now by remember { mutableStateOf(nowMillis()) }
+    LaunchedEffect(active) { while (active) { now = nowMillis(); delay(30_000) } }
 
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -161,8 +170,10 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         Text(workout?.name ?: "Workout", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (workout != null) {
                             // One line, however big the phone's font is (it used to wrap next to Finish).
+                            val done = workout.exercises.count { ex -> sets.filter { it.exerciseId == ex.id }.let { it.isNotEmpty() && it.all { s -> s.done } } }
                             Text(
-                                formatDateTime(workout.startedAt) + if (active) " · live" else "",
+                                if (active) "Live · ${formatDuration(workout.startedAt, now)} · $done of ${workout.exercises.size} done"
+                                else formatDateTime(workout.startedAt),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -176,6 +187,10 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     if (workout != null) {
                         if (active) {
                             Button(onClick = { confirmFinish = true }) { Text("Finish") }
+                        } else if (editing) {
+                            Button(onClick = { editing = false }) { Text("Done") }
+                        } else {
+                            IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit workout") }
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Workout options") }
@@ -232,7 +247,13 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             ) {
                 item {
                     Column {
-                        AssistChip(
+                        if (readOnly) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                                Icon(Icons.Default.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(4.dp))
+                                Text(vm.gymName(workout.gymId), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else AssistChip(
                             onClick = { if (gyms.size > 1) choosingGym = true else vm.navigate(Screen.Gyms) },
                             label = { Text(vm.gymName(workout.gymId)) },
                             leadingIcon = { Icon(Icons.Default.Place, null, Modifier.size(18.dp)) },
@@ -266,7 +287,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         )
                     }
                 }
-                if (!workout.warmUp.isEmpty) {
+                if (!workout.warmUp.isEmpty && readOnly) {
+                    item(key = "warmUp") { CircuitSummary("Warm-up", workout.warmUp) }
+                } else if (!workout.warmUp.isEmpty) {
                     item(key = "warmUp") {
                         CircuitEditor("Warm-up", "No moves left.", workout.warmUp, onChange = { vm.updateCircuit(workout, true, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = true
@@ -276,7 +299,11 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 if (workout.exercises.isEmpty()) {
                     item { EmptyState("No exercises yet", "Pick from the catalogue below.") }
                 }
-                itemsIndexed(workout.exercises, key = { _, ex -> ex.id }) { index, ex ->
+                if (readOnly) {
+                    items(workout.exercises, key = { it.id }) { ex ->
+                        FinishedExerciseCard(vm, ex, setsByExercise[ex.id].orEmpty(), members) { editing = true }
+                    }
+                } else itemsIndexed(workout.exercises, key = { _, ex -> ex.id }) { index, ex ->
                     ExerciseCard(
                         vm = vm,
                         workout = workout,
@@ -294,7 +321,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         },
                     )
                 }
-                item {
+                if (!readOnly) item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(onClick = { addingExercise = true }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Add, null, Modifier.size(18.dp))
@@ -322,7 +349,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         }
                     }
                 }
-                if (!workout.mobility.isEmpty) {
+                if (!workout.mobility.isEmpty && readOnly) {
+                    item(key = "mobility") { CircuitSummary("Cool-down", workout.mobility) }
+                } else if (!workout.mobility.isEmpty) {
                     item(key = "mobility") {
                         CircuitEditor("Cool-down", "No moves left.", workout.mobility, onChange = { vm.updateCircuit(workout, false, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = false

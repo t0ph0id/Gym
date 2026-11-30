@@ -309,3 +309,25 @@ internal fun CardioSuggestions(extras: List<CardioExtra>, onAdd: (CardioExtra) -
         }
     }
 }
+
+/** A finished workout's warm-up or cool-down, read-only: each move with its minutes and watch figures. */
+@Composable
+fun CircuitSummary(title: String, circuit: Circuit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title + if (circuit.rounds > 1) " · ${circuit.rounds} rounds" else "",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            circuit.exercises.forEach { move ->
+                Text(
+                    listOfNotNull(move, circuit.minutesFor(move)?.let { "$it min" }, circuit.healthFor(move)?.label()?.ifEmpty { null })
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

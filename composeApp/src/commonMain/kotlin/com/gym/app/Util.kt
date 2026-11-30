@@ -56,6 +56,9 @@ interface AppPlatform {
     /** Light or dark status/navigation bar icons, to match the app's theme. */
     fun setDarkSystemBars(dark: Boolean)
 
+    /** Whether other apps can share links into Gym (Android's share sheet; iPhone has no extension yet). */
+    val canReceiveShares: Boolean get() = true
+
     /** Text shared into Gym from another app (e.g. a recipe link), until [consumeSharedText]. */
     val sharedText: kotlinx.coroutines.flow.StateFlow<String?>
     fun consumeSharedText()

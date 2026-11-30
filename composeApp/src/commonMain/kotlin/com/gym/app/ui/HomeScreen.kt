@@ -34,7 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -80,7 +82,7 @@ import com.gym.app.Workout
 import com.gym.app.formatDateTime
 import com.gym.app.formatDuration
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(vm: GymViewModel) {
     val partnership by vm.partnership.collectAsState()
@@ -110,6 +112,8 @@ fun HomeScreen(vm: GymViewModel) {
             TopAppBar(
                 title = { Text("Gym", fontWeight = FontWeight.Bold) },
                 actions = {
+                    // Paired: the two of you as small avatars (the full card is only needed for the code).
+                    if (vm.hasPartner()) PairAvatars(vm)
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -126,22 +130,13 @@ fun HomeScreen(vm: GymViewModel) {
                 },
             )
         },
-        floatingActionButton = {
-            if (tab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = { vm.navigate(Screen.EditPlan(null)) },
-                    icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("New plan") },
-                )
-            }
-        },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { PartnerCard(partnership, vm) }
+            if (!vm.hasPartner()) item { PartnerCard(partnership, vm) }
             if (active != null) {
                 item {
                     ActiveWorkoutCard(active, if (active.isSolo) "Your workout in progress" else "Workout in progress") {
@@ -158,8 +153,9 @@ fun HomeScreen(vm: GymViewModel) {
                     }) { vm.navigate(Screen.Workout(partnerSolo.id)) }
                 }
             }
-            item {
-                PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+            // The tabs stay at the top while the list scrolls under them.
+            stickyHeader(key = "tabs") {
+                PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
                     HomeTab("Plans", tab == 0) { vm.homeTab = 0 }
                     HomeTab("History", tab == 1) { vm.homeTab = 1 }
                     HomeTab("Progress", tab == 2) { vm.homeTab = 2 }
@@ -177,40 +173,29 @@ fun HomeScreen(vm: GymViewModel) {
                         )
                     }
                 }
-                item {
-                    OutlinedButton(
-                        onClick = { start(null) },
-                        enabled = active == null,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Bolt, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Quick workout (no plan)")
-                    }
-                }
-                // U12: do the last workout again, same exercises and setup.
-                history.firstOrNull { it.exercises.isNotEmpty() }?.let { last ->
-                    item {
-                        OutlinedButton(
-                            onClick = { repeat(last) },
-                            enabled = active == null,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Default.Replay, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Repeat last: ${last.name} · ${formatDateTime(last.startedAt).substringBefore(",")}",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                // Ways to start, side by side so the plans show without scrolling.
+                item(key = "actions") {
+                    val last = history.firstOrNull { it.exercises.isNotEmpty() }
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionTile(Icons.Default.Bolt, "Quick start", "No plan", enabled = active == null, modifier = Modifier.weight(1f)) { start(null) }
+                        if (last != null) {
+                            ActionTile(
+                                Icons.Default.Replay, "Repeat last",
+                                "${last.name} · ${formatDateTime(last.startedAt).substringBefore(",")}",
+                                enabled = active == null, modifier = Modifier.weight(1f),
+                            ) { repeat(last) }
                         }
+                        ActionTile(Icons.Default.Lightbulb, "Suggest", "A plan for today", modifier = Modifier.weight(1f)) { suggesting = true }
                     }
                 }
-                item {
-                    OutlinedButton(onClick = { suggesting = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Lightbulb, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Suggest a plan")
+                item(key = "plansHeader") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Plans", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.navigate(Screen.EditPlan(null)) }) {
+                            Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("New plan")
+                        }
                     }
                 }
                 if (plans.isEmpty()) {
@@ -512,6 +497,35 @@ private fun HistorySearch(
  * A Home tab with less side padding than the default, so all four names stay on one line even with
  * the phone's text size turned up.
  */
+/** A compact start button: icon, title and one line of detail. */
+@Composable
+private fun ActionTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The two of you, overlapping, in the top bar. */
+@Composable
+private fun PairAvatars(vm: GymViewModel) {
+    val members = vm.members()
+    Box(Modifier.padding(end = 4.dp).width(54.dp)) {
+        Avatar(vm.nameOf(members[0]), MaterialTheme.colorScheme.primary, size = 32)
+        members.getOrNull(1)?.let { Box(Modifier.offset(x = 22.dp)) { Avatar(vm.nameOf(it), MaterialTheme.colorScheme.tertiary, size = 32) } }
+    }
+}
+
 @Composable
 private fun HomeTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Tab(selected, onClick = onClick, selectedContentColor = MaterialTheme.colorScheme.primary) {

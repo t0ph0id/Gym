@@ -60,6 +60,24 @@ internal fun PersonLabel(name: String, accent: Color) {
     }
 }
 
+/** "kg" and "reps" over the set boxes, lined up with [SetRow]. */
+@Composable
+internal fun SetHeader() {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.width(14.dp))
+        listOf("kg" to 1.25f, "reps" to 1f).forEach { (label, weight) ->
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(weight),
+            )
+        }
+        Spacer(Modifier.width(44.dp))
+    }
+}
+
 @Composable
 internal fun SetRow(set: WorkoutSet, person: String, accent: Color, onChange: (WorkoutSet) -> Unit) {
     // U11: TalkBack reads e.g. "Chris, set 2, weight in kilos, 80".

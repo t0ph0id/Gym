@@ -47,6 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.gym.app.GymViewModel
 import com.gym.app.WeightMemory
 import com.gym.app.Workout
@@ -242,6 +245,8 @@ internal fun ExerciseCard(
                         if (active) {
                             NoteLine(memory.note(member, workout, exercise)) { editingNoteFor = member }
                         }
+                        // In every column when anyone has sets, so both people's rows stay level.
+                        if (sets.isNotEmpty()) SetHeader()
                         theirs.forEach { s ->
                             key(s.id) {
                                 SetRow(s, vm.nameOf(member), accent) { updated ->
@@ -326,6 +331,54 @@ internal fun CollapsedExerciseCard(
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Check, "All sets done, tap to open", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
+ * An exercise in a finished workout, read-only: name and setup, then each person's sets as
+ * "20 × 12" (ticked sets; skipped ones are left out). Tapping it switches the workout to editing.
+ */
+@Composable
+internal fun FinishedExerciseCard(
+    vm: GymViewModel,
+    exercise: WorkoutExercise,
+    sets: List<WorkoutSet>,
+    members: List<String>,
+    onEdit: () -> Unit,
+) {
+    val catalogEntry = findExercise(exercise.name)
+    Card(onClick = onEdit, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp)) {
+            ExerciseThumbnail(catalogEntry, 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    exerciseLabel(exercise.name, exercise.isometric, exercise.grip),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                exercise.brand?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                members.forEach { m ->
+                    val done = sets.filter { it.uid == m && it.done }.sortedBy { it.order }
+                    if (done.isEmpty() && sets.none { it.uid == m }) return@forEach
+                    val accent = if (m == vm.uid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(vm.nameOf(m)) }
+                            append("  ")
+                            append(
+                                if (done.isEmpty()) "no sets"
+                                // No-break spaces keep "40 × 12" together when the line wraps.
+                                else done.joinToString(" · ") { s -> "${formatWeight(s.weight).ifEmpty { "0" }}\u00A0×\u00A0${s.reps ?: 0}" },
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }

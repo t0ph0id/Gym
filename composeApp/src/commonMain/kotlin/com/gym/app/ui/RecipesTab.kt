@@ -119,8 +119,13 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
             Spacer(Modifier.width(6.dp))
             Text("Add a recipe link")
         }
-        Text(
+        // Only where other apps can share into Gym (not on iPhone yet: that needs a share extension).
+        if (com.gym.app.LocalAppPlatform.current.canReceiveShares) Text(
             "Tip: on a recipe in Chrome, Instagram or any app, tap Share → Gym.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) else Text(
+            "Tip: copy a recipe's link (Share → Copy Link), then tap Add a recipe link and paste it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
