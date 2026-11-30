@@ -122,7 +122,7 @@ fun suggestPlan(
 
     val plan = Plan(
         id = makeId(),
-        name = planName(focus),
+        name = planName(focus.sortedBy { PLANNED_MUSCLES.indexOf(it) }),
         exercises = chosen.map { PlanExercise(id = makeId(), name = it.name, sets = sets, reps = reps) },
         updatedAt = now,
         warmUp = warmUp.copy(health = emptyMap()),
