@@ -217,7 +217,7 @@ fun HomeScreen(vm: GymViewModel) {
                 item {
                     // Collected only here, so progress records aren't synced while you're elsewhere.
                     val progress by vm.progress.collectAsState()
-                    ProgressList(vm, progress) { key -> vm.navigate(Screen.Progress(key)) }
+                    ProgressList(vm, progress, hasHistory = history.isNotEmpty()) { key -> vm.navigate(Screen.Progress(key)) }
                 }
             } else {
                 if (history.isEmpty()) {

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.gym.app.GymViewModel
+import com.gym.app.setLabel
 import com.gym.app.WeightMemory
 import com.gym.app.Workout
 import com.gym.app.WorkoutExercise
@@ -379,7 +380,7 @@ internal fun FinishedExerciseCard(
                             append(
                                 if (done.isEmpty()) "no sets"
                                 // No-break spaces keep "40 × 12" together when the line wraps.
-                                else done.joinToString(" · ") { s -> "${formatWeight(s.weight).ifEmpty { "0" }}\u00A0×\u00A0${s.reps ?: 0}" },
+                                else done.joinToString(" · ") { s -> setLabel(s.weight ?: 0.0, s.reps, exercise.isometric).replace(" ", "\u00A0") },
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,

@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
+import com.gym.app.topText
 import com.gym.app.ProgressPoint
 import com.gym.app.Workout
 import com.gym.app.WorkoutSet
@@ -84,49 +85,7 @@ fun formatVolume(kg: Double): String {
     return "$grouped kg"
 }
 
-private fun ProgressPoint.topLabel(): String = when {
-    topWeight != null && topReps != null -> "${formatWeight(topWeight)}×$topReps"
-    topWeight != null -> "${formatWeight(topWeight)} kg"
-    else -> "${topReps ?: 0} reps"
-}
-
-/** Home's Progress tab: every exercise you've finished at least once, most recent first. */
-@Composable
-fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, onOpen: (String) -> Unit) {
-    if (points.isEmpty()) {
-        EmptyState("No progress yet", "Finish a workout and each exercise shows up here with a chart.")
-        return
-    }
-    val members = vm.members()
-    val byExercise = points.groupBy { it.exerciseKey }.entries.sortedByDescending { e -> e.value.maxOf { it.at } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        byExercise.forEach { (key, list) ->
-            val name = list.last().exercise
-            Card(
-                onClick = { onOpen(key) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${list.map { it.workoutId }.distinct().size.let { if (it == 1) "1 session" else "$it sessions" }} · last ${formatDateTime(list.maxOf { it.at }).substringBefore(",")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    members.forEachIndexed { i, m ->
-                        list.lastOrNull { it.uid == m }?.let { p ->
-                            Text(
-                                "${vm.nameOf(m)}: ${p.topLabel()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (i == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+private fun ProgressPoint.topLabel(): String = topText
 
 /** Chart + history for one exercise, comparing like with like (one gym/machine/type at a time). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

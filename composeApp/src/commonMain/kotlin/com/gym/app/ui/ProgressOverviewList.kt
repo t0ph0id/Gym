@@ -1,0 +1,235 @@
+package com.gym.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.gym.app.GymViewModel
+import com.gym.app.LocalAppPlatform
+import com.gym.app.ProgressGroup
+import com.gym.app.ProgressPoint
+import com.gym.app.ProgressRow
+import com.gym.app.Target
+import com.gym.app.TrendKind
+import com.gym.app.changed
+import com.gym.app.exerciseKey
+import com.gym.app.formatDateTime
+import com.gym.app.matches
+import com.gym.app.monthSummary
+import com.gym.app.nowMillis
+import com.gym.app.progressRows
+import com.gym.app.toCatalog
+import com.gym.app.topText
+
+private const val FOLDED_SETTING = "progress_folded"
+
+/**
+ * Home's Progress tab: this month's summary, a search box, then every exercise grouped by muscle
+ * (groups fold away), each with both people's latest top set and how it changed since last time.
+ */
+@Composable
+fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onOpen: (String) -> Unit) {
+    if (points.isEmpty()) {
+        // With finished workouts, an empty list just means the records are still loading.
+        if (hasHistory) EmptyState("Loading…", "Getting your progress.")
+        else EmptyState("No progress yet", "Finish a workout and each exercise shows up here with a chart.")
+        return
+    }
+    val platform = LocalAppPlatform.current
+    val members = vm.members()
+    val ownList by vm.ownExercises.list.collectAsState()
+    val own = remember(ownList) { ownList.associate { exerciseKey(it.name) to it.toCatalog().muscle } }
+    val rows = remember(points, members, own) { progressRows(points, members, own) }
+    var both by rememberSaveable { mutableStateOf(true) }
+    /** "up" or "new" while the summary filters the list. */
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var folded by remember {
+        mutableStateOf(platform.loadSetting(FOLDED_SETTING)?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet())
+    }
+    val now = remember { nowMillis() }
+    val who = if (both && members.size > 1) members else listOf(vm.uid)
+    val summary = remember(points, rows, who) { monthSummary(points, progressRows(points, who, own), who, now) }
+    val kind = when (filter) { "up" -> TrendKind.Up; "new" -> TrendKind.New; else -> null }
+    val shown = rows.filter { r -> r.matches(query, vm::gymName) && (kind == null || r.changed(kind, who, now)) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SummaryCard(
+            bests = summary.bests, up = summary.up, new = summary.new,
+            showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
+            filter = filter, onFilter = { filter = if (filter == it) null else it },
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search exercises, grips or machines") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (shown.isEmpty()) {
+            EmptyState("No matches", if (filter != null) "Nothing this month yet." else "No exercise matches \"$query\".")
+        }
+        // While searching or filtering every group stays open, so matches are never hidden.
+        val narrowed = query.isNotBlank() || filter != null
+        ProgressGroup.entries.forEach { group ->
+            val inGroup = shown.filter { it.group == group }
+            if (inGroup.isEmpty()) return@forEach
+            val open = narrowed || group.name !in folded
+            GroupHeader(group.label, inGroup.size, inGroup.maxOf { it.lastAt }, open, enabled = !narrowed) {
+                folded = if (group.name in folded) folded - group.name else folded + group.name
+                platform.saveSetting(FOLDED_SETTING, folded.joinToString(","))
+            }
+            if (open) inGroup.forEach { row -> ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey) } }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    bests: Int, up: Int, new: Int,
+    showWho: Boolean, both: Boolean, onBoth: (Boolean) -> Unit,
+    filter: String?, onFilter: (String) -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("This month", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (showWho) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(!both, onClick = { onBoth(false) }, label = { Text("Me") })
+                        FilterChip(both, onClick = { onBoth(true) }, label = { Text("Both") })
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat("$bests", if (bests == 1) "new best" else "new bests", Icons.Default.EmojiEvents, selected = false, modifier = Modifier.weight(1f))
+                Stat("$up", "went up", null, selected = filter == "up", modifier = Modifier.weight(1f)) { onFilter("up") }
+                Stat("$new", if (new == 1) "new exercise" else "new exercises", null, selected = filter == "new", modifier = Modifier.weight(1f)) { onFilter("new") }
+            }
+            if (filter != null) {
+                Text(
+                    "Showing only exercises that ${if (filter == "up") "went up" else "are new"} this month. Tap again to show all.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(
+    value: String, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, selected: Boolean,
+    modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier.clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            label + if (onClick != null) " ›" else "",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun GroupHeader(label: String, count: Int, lastAt: Long, open: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onToggle).padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${if (count == 1) "1 exercise" else "$count exercises"} · last ${formatDateTime(lastAt).substringBefore(",")}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (enabled) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Fold $label" else "Show $label")
+    }
+}
+
+@Composable
+private fun ProgressRowCard(vm: GymViewModel, row: ProgressRow, members: List<String>, onClick: () -> Unit) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(row.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                listOfNotNull(
+                    row.target?.takeIf { Target.of(it.region).size > 1 }?.label,
+                    if (row.sessions == 1) "1 session" else "${row.sessions} sessions",
+                    formatDateTime(row.lastAt).substringBefore(","),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            members.forEachIndexed { i, m ->
+                val p = row.people[m] ?: return@forEachIndexed
+                val accent = if (i == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(vm.nameOf(m), style = MaterialTheme.typography.bodyMedium, color = accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(84.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.latest.topText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    if (p.best) Icon(Icons.Default.EmojiEvents, "New best", Modifier.size(16.dp).padding(end = 2.dp), tint = accent)
+                    Text(
+                        p.trend.text,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (p.trend.kind == TrendKind.Up) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (p.trend.kind == TrendKind.Up) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
