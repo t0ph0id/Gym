@@ -29,6 +29,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>To take a photo of an exercise or machine you've added.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>To fill in cardio minutes, calories and heart rate from your watch's workouts.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

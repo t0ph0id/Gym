@@ -60,8 +60,14 @@ interface AppPlatform {
     val sharedText: kotlinx.coroutines.flow.StateFlow<String?>
     fun consumeSharedText()
 
-    /** Whether this phone has a health store to read workouts from (Health Connect on Android). */
+    /** Whether this phone has a health store to read workouts from (Health Connect, Apple Health). */
     val canReadHealth: Boolean get() = false
+
+    /** The health store's name, for messages: "Health Connect" or "Apple Health". */
+    val healthStoreName: String get() = "Health Connect"
+
+    /** Where watch data comes from, for buttons ("Add from Fitbit"): the watch app or the health store. */
+    val healthAppName: String get() = "Fitbit"
 
     /**
      * Exercise sessions (e.g. from a Fitbit) that overlap [from]..[to], newest first. With [ask], asks

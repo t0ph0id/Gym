@@ -370,7 +370,7 @@ fun WorkoutSummary(vm: GymViewModel, workout: Workout, sets: List<WorkoutSet>, m
 
 /**
  * One person's calories and heart rate for the whole visit, from their watch. On my own line,
- * a button fetches (or refreshes) them from Health Connect.
+ * a button fetches (or refreshes) them from Health Connect or Apple Health.
  */
 @Composable
 private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, accent: androidx.compose.ui.graphics.Color) {
@@ -388,7 +388,7 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
             val margin = 30 * 60_000L
             val sessions = platform.healthSessions(workout.startedAt - margin, end + margin, ask = true)
             if (sessions == null) {
-                note = "Gym isn't allowed to read Health Connect."
+                note = "Gym isn't allowed to read ${platform.healthStoreName}."
             } else {
                 val range = visitRange(workout.startedAt, end, sessions, margin)
                 val found = platform.healthStats(range.first, range.last)
@@ -408,7 +408,7 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
             modifier = Modifier.weight(1f),
         )
         if (canRead) {
-            TextButton(onClick = ::fetch, enabled = !busy) { Text(if (stats == null) "Add from Fitbit" else "Update") }
+            TextButton(onClick = ::fetch, enabled = !busy) { Text(if (stats == null) "Add from ${platform.healthAppName}" else "Update") }
         }
     }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

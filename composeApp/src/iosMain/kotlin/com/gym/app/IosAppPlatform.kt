@@ -229,6 +229,15 @@ class IosAppPlatform : AppPlatform {
         windows().forEach { it.overrideUserInterfaceStyle = style }
     }
 
+    // ---- Apple Health: workouts, calories and heart rate (see IosHealth) ----
+
+    private val health = IosHealth()
+    override val canReadHealth: Boolean get() = health.available
+    override val healthStoreName: String get() = "Apple Health"
+    override val healthAppName: String get() = "Apple Health"
+    override suspend fun healthSessions(from: Long, to: Long, ask: Boolean): List<HealthSession>? = health.sessions(from, to, ask)
+    override suspend fun healthStats(from: Long, to: Long): HealthStats? = health.stats(from, to)
+
     // ---- sign-out ----
 
     @OptIn(BetaInteropApi::class)

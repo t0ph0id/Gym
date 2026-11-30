@@ -169,8 +169,8 @@ private fun CircuitRow(
 }
 
 /**
- * How many minutes on the elliptical (etc.): type it, pick a common one, or (Android) pick a session
- * from Health Connect, e.g. what a Fitbit recorded. Clear removes it.
+ * How many minutes on the elliptical (etc.): type it, pick a common one, or pick a session from
+ * Health Connect or Apple Health, e.g. what a Fitbit or Apple Watch recorded. Clear removes it.
  */
 @Composable
 private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?, onDismiss: () -> Unit, onSave: (Int?, HealthStats?) -> Unit) {
@@ -211,6 +211,8 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
                 }
                 if (useHealth) {
                     HealthSessions(
+                        storeName = platform.healthStoreName,
+                        appName = platform.healthAppName,
                         sessions = sessions,
                         allowed = healthAllowed,
                         since = healthWindow!!.first,
@@ -227,9 +229,11 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
     )
 }
 
-/** Sessions from Health Connect to take the minutes from, or a button to allow reading them. */
+/** Sessions from the health store (Health Connect, Apple Health) to take the minutes from, or a button to allow reading them. */
 @Composable
 private fun HealthSessions(
+    storeName: String,
+    appName: String,
     sessions: List<HealthSession>?,
     allowed: Boolean,
     since: Long,
@@ -237,12 +241,12 @@ private fun HealthSessions(
     onPick: (HealthSession) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("From Health Connect", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("From $storeName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             !allowed -> OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.FavoriteBorder, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Use my Fitbit sessions")
+                Text("Use my $appName sessions")
             }
             sessions == null -> Text("Loading…", style = MaterialTheme.typography.bodySmall)
             sessions.isEmpty() -> Text(
