@@ -46,17 +46,21 @@ class PlanSuggestTest {
         assertEquals(6, s.plan.exercises.size)
         assertEquals(2, s.workouts)
         // Ordered big muscles first: glutes, then biceps, then core.
-        val muscles = s.plan.exercises.map { muscleOf(it.name) }
+        val muscles = s.plan.exercises.map { targetOf(it.name)!!.region }
         assertEquals(listOf(Muscle.Glutes, Muscle.Glutes, Muscle.Biceps, Muscle.Biceps, Muscle.Core, Muscle.Core), muscles)
     }
 
     @Test
     fun picksExercisesYouAlreadyDoAndYourUsualEquipment() {
         val s = suggestPlan(history, listOf("chris"), now, focusCount = 4, makeId = ::id)!!
-        val back = s.plan.exercises.filter { muscleOf(it.name) == Muscle.Back }.map { it.name }
-        assertEquals("Lat pulldown", back.first()) // done before
+        // Back's two exercises go to two different parts, never trained ones first.
+        val back = s.plan.exercises.filter { targetOf(it.name)!!.region == Muscle.Back }.map { targetOf(it.name) }
+        assertEquals(listOf(Target.UpperBack, Target.LowerBack), back)
+        // Within a part, exercises done before come first.
+        val rowed = suggestPlan(history + point("chris", "Seated cable row", 3, 105), listOf("chris"), now, focusCount = 4, makeId = ::id)!!
+        assertEquals("Seated cable row", rowed.plan.exercises.first { targetOf(it.name) == Target.UpperBack }.name)
         // Chris mostly uses machines, so the other glute exercise is a machine one.
-        val glutes = s.plan.exercises.filter { muscleOf(it.name) == Muscle.Glutes }.map { Catalog.find(it.name)!!.equipment }
+        val glutes = s.plan.exercises.filter { targetOf(it.name)!!.region == Muscle.Glutes }.map { Catalog.find(it.name)!!.equipment }
         assertTrue(Equipment.Machine in glutes)
     }
 
@@ -115,7 +119,7 @@ class PlanSuggestTest {
     @Test
     fun oldWorkoutsDontRestAnything() {
         val old = listOf(point("chris", "Hip thrust", 3, 20, "a"), point("chris", "Lat pulldown", 3, 30, "b"))
-        assertTrue(recentMuscles(old, listOf("chris"), now).isEmpty())
+        assertTrue(recentTargets(old, listOf("chris"), now).isEmpty())
         val s = suggestPlan(old, listOf("chris"), now, makeId = ::id)!!
         assertTrue(s.rested.isEmpty())
     }
@@ -123,22 +127,84 @@ class PlanSuggestTest {
     @Test
     fun partnersRecentWorkoutsRestToo() {
         val pts = history + point("tester", "Hip thrust", 3, 0, "today")
-        assertTrue(Muscle.Glutes in recentMuscles(pts, listOf("chris", "tester"), now))
-        assertTrue(Muscle.Glutes !in recentMuscles(pts, listOf("chris"), now))
+        assertTrue(Target.Glutes in recentTargets(pts, listOf("chris", "tester"), now))
+        assertTrue(Target.Glutes !in recentTargets(pts, listOf("chris"), now))
     }
 
     @Test
     fun topsUpFromRestedMusclesWhenTooFewAreLeft() {
-        // Everything but core was trained in the last two workouts.
+        // Chest, triceps, biceps, glutes and core were all trained in the last two workouts.
         val pts = listOf(
-            point("chris", "Smith squat", 3, 1, "a"), point("chris", "Hip thrust", 3, 1, "a"),
-            point("chris", "Lat pulldown", 3, 1, "a"), point("chris", "Chest press machine", 3, 0, "b"),
-            point("chris", "Shoulder press machine", 3, 0, "b"), point("chris", "Triceps pushdown", 3, 0, "b"),
-            point("chris", "Dumbbell curl", 3, 0, "b"),
+            point("chris", "Hip thrust", 3, 1, "a"), point("chris", "Crunch", 3, 1, "a"),
+            point("chris", "Chest press machine", 3, 0, "b"), point("chris", "Triceps pushdown", 3, 0, "b"),
+            point("chris", "Dumbbell curl", 3, 0, "b"), point("chris", "Leg press", 3, 0, "b"),
+            point("chris", "Lying leg curl", 3, 0, "b"), point("chris", "Standing calf raise", 3, 0, "b"),
+            point("chris", "Lat pulldown", 3, 0, "b"), point("chris", "Seated cable row", 3, 0, "b"),
+            point("chris", "Lateral raise", 3, 0, "b"), point("chris", "Reverse pec deck", 3, 0, "b"),
         )
+        // Everything rests (legs 3 of 4 parts, back and shoulders 2 of 3), so the least trained come back.
         val s = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!
-        assertEquals(Muscle.Core, s.focus.first())
         assertEquals(3, s.focus.size)
         assertEquals(5, s.rested.size)
+        assertTrue(s.plan.exercises.isNotEmpty())
+    }
+
+    @Test
+    fun onlyTheJustTrainedPartsOfAMuscleRest() {
+        // A back day with reverse pec deck: rear delts rest, but shoulders don't.
+        val pts = listOf(
+            point("chris", "Lat pulldown", 4, 0, "today"), point("chris", "Seated cable row", 4, 0, "today"),
+            point("chris", "Reverse pec deck", 4, 0, "today"), point("chris", "Leg press", 3, 1, "yesterday"),
+            point("chris", "Lateral raise", 3, 20, "old"),
+        )
+        val recent = recentTargets(pts, listOf("chris"), now)
+        assertTrue(resting(Muscle.Back, recent))
+        assertTrue(!resting(Muscle.Shoulders, recent))
+        val s = suggestPlan(pts, listOf("chris"), now, focusCount = 8, makeId = ::id)!!
+        val shoulders = s.plan.exercises.mapNotNull { targetOf(it.name) }.filter { it.region == Muscle.Shoulders }
+        assertTrue(shoulders.isNotEmpty() && Target.RearDelts !in shoulders, "$shoulders")
+        // The rested back gets its one fresh part: lower back.
+        assertTrue(Muscle.Back in s.focus)
+        assertEquals(setOf(Target.LowerBack), s.plan.exercises.mapNotNull { targetOf(it.name) }.filter { it.region == Muscle.Back }.toSet())
+        // Each exercise says what it's for.
+        assertEquals(s.plan.exercises.size, s.targets.size)
+    }
+
+    @Test
+    fun legsAreSplitIntoParts() {
+        val s = suggestPlan(history + point("chris", "Lying leg curl", 3, 10), listOf("chris"), now, makeId = ::id)!!
+        val legs = s.loads.first { it.muscle == Muscle.Legs }
+        assertEquals(10, legs.sets) // squat 4 + leg press 3 + leg curl 3
+        assertEquals(mapOf(Target.Quads to 7, Target.Hamstrings to 3, Target.Calves to 0, Target.Adductors to 0), legs.targets.associate { it.target to it.sets })
+        // Least trained first.
+        assertEquals(listOf(Target.Calves, Target.Adductors), legs.targets.take(2).map { it.target })
+    }
+
+    @Test
+    fun everyCatalogueExerciseHasTheRightTarget() {
+        val expected = mapOf(
+            "Romanian deadlift" to Target.Hamstrings, "Lying leg curl" to Target.Hamstrings, "Good morning" to Target.Hamstrings,
+            "Smith stiff-legged deadlift" to Target.Hamstrings, "Kettlebell single-leg deadlift" to Target.Hamstrings,
+            "Back squat" to Target.Quads, "Leg press" to Target.Quads, "Leg extension" to Target.Quads, "Walking lunge" to Target.Quads,
+            "Standing calf raise" to Target.Calves, "Smith calf raise" to Target.Calves, "Hip adduction machine" to Target.Adductors,
+            "Hip abduction machine" to Target.Glutes, "Hip thrust" to Target.Glutes, "Sumo deadlift" to Target.Glutes,
+            "Deadlift" to Target.LowerBack, "Back extension" to Target.LowerBack, "Rack pull" to Target.LowerBack,
+            "Lat pulldown" to Target.Lats, "Pull-up" to Target.Lats, "Straight-arm pulldown" to Target.Lats, "Chin-up" to Target.Lats,
+            "Seated cable row" to Target.UpperBack, "Face pull" to Target.UpperBack, "Shrug" to Target.UpperBack, "T-bar row" to Target.UpperBack,
+            "Lateral raise" to Target.SideDelts, "Upright row" to Target.SideDelts, "Cable lateral raise" to Target.SideDelts,
+            "Reverse pec deck" to Target.RearDelts, "Rear delt fly" to Target.RearDelts,
+            "Overhead press" to Target.FrontDelts, "Front raise" to Target.FrontDelts, "Shoulder press machine" to Target.FrontDelts,
+            "Bench press" to Target.Chest, "Cable crunch" to Target.Core, "Hammer curl" to Target.Biceps, "Skull crusher" to Target.Triceps,
+        )
+        expected.forEach { (name, target) -> assertEquals(target, targetOf(name), name) }
+        // Every strength exercise in the catalogue has one; cardio doesn't.
+        assertTrue(Catalog.exercises.filter { it.muscle in PLANNED_MUSCLES }.all { targetOf(it.name) != null })
+        assertNull(targetOf("Elliptical"))
+        // Your own exercises are guessed from their names.
+        val own = mapOf("calf leg press" to Muscle.Legs, "smith romanian deadlift" to Muscle.Legs, "belt squat" to Muscle.Legs, "bum press" to Muscle.Glutes)
+        assertEquals(Target.Calves, targetOf("Calf leg press", own))
+        assertEquals(Target.Hamstrings, targetOf("Smith Romanian Deadlift", own))
+        assertEquals(Target.Quads, targetOf("Belt squat", own))
+        assertEquals(Target.Glutes, targetOf("Bum press", own))
     }
 }

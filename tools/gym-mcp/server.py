@@ -154,6 +154,40 @@ def muscle_of(exercise, customs):
     return customs.get(k, "Other")
 
 
+# Finer targets for legs, back and shoulders, as in the app's PlanSuggest.kt (targetOf): keep in sync.
+TARGET_REGION = {
+    "Quads": "Legs", "Hamstrings": "Legs", "Calves": "Legs", "Adductors": "Legs",
+    "Lats": "Back", "Upper back": "Back", "Lower back": "Back",
+    "Front delts": "Shoulders", "Side delts": "Shoulders", "Rear delts": "Shoulders",
+}
+REGION_DEFAULT = {"Legs": "Quads", "Back": "Upper back", "Shoulders": "Front delts"}
+
+
+def target_of(exercise, muscle):
+    """The part of the muscle group an exercise works ("Hamstrings"), or the muscle itself."""
+    n = (exercise or "").lower()
+    has = lambda *words: any(w in n for w in words)  # noqa: E731
+    if muscle in ("Legs", "Glutes", "Back", "Shoulders"):
+        for words, target in (
+            (("calf",), "Calves"),
+            (("adduct",), "Adductors"),
+            (("leg curl", "hamstring", "romanian", "stiff-leg", "stiff leg", "single-leg deadlift", "good morning"), "Hamstrings"),
+            (("rear delt", "reverse pec", "reverse fly"), "Rear delts"),
+            (("lateral raise", "side raise", "upright row"), "Side delts"),
+            (("pulldown", "pull-down", "pull-up", "pullup", "chin-up", "chinup"), "Lats"),
+            (("back extension", "hyperextension", "rack pull"), "Lower back"),
+        ):
+            if has(*words):
+                return target
+        if muscle == "Back" and has("deadlift"):
+            return "Lower back"
+        if has("row", "shrug", "face pull"):
+            return "Upper back"
+        if muscle == "Legs" and has("squat", "leg press", "lunge", "leg extension", "step-up"):
+            return "Quads"
+    return REGION_DEFAULT.get(muscle, muscle)
+
+
 def day(ms):
     return datetime.fromtimestamp(ms / 1000, TZ).strftime("%Y-%m-%d") if ms else None
 
@@ -331,10 +365,11 @@ def t_training_balance(args):
     since = int((now - timedelta(days=days)).timestamp() * 1000)
     customs = custom_muscles()
     all_points = [p for _, p in coll("progress") if not uid or p.get("uid") == uid]
-    stats = {m: {"sets": 0, "sessions": set(), "volume_kg": 0.0, "exercises": defaultdict(int)} for m in MUSCLES}
+    stats = {m: {"sets": 0, "sessions": set(), "volume_kg": 0.0, "exercises": defaultdict(int), "targets": defaultdict(int)} for m in MUSCLES}
     last = {}
     for p in all_points:
-        m = muscle_of(p.get("exercise"), customs)
+        target = target_of(p.get("exercise"), muscle_of(p.get("exercise"), customs))
+        m = TARGET_REGION.get(target, target if target in MUSCLES else "Other")
         at = p.get("at", 0)
         last[m] = max(last.get(m, 0), at)
         if at >= since:
@@ -343,6 +378,8 @@ def t_training_balance(args):
             s["sessions"].add(p.get("workoutId"))
             s["volume_kg"] += p.get("volume", 0)
             s["exercises"][p.get("exercise")] += p.get("sets", 0)
+            if target in TARGET_REGION:
+                s["targets"][target] += p.get("sets", 0)
     weeks = max(days / 7, 1)
     muscles = []
     for m in MUSCLES:
@@ -357,6 +394,8 @@ def t_training_balance(args):
             "last_trained": day(last.get(m)),
             "days_since": (now - datetime.fromtimestamp(last[m] / 1000, TZ)).days if m in last else None,
             "exercises": dict(sorted(s["exercises"].items(), key=lambda x: -x[1])),
+            **({"targets": {t: s["targets"].get(t, 0) for t, r in TARGET_REGION.items() if r == m}}
+               if m in REGION_DEFAULT else {}),
         })
     # Cardio minutes and workout count from the workouts themselves.
     cardio = defaultdict(int)
@@ -376,7 +415,8 @@ def t_training_balance(args):
         "workouts_per_week": round(sessions / weeks, 1),
         "muscles": muscles,
         "cardio_minutes": dict(cardio),
-        "note": "Sets are ticked sets only. Muscle is each exercise's main group in the app's catalogue.",
+        "note": "Sets are ticked sets only. Muscle is each exercise's main group (as in the app's Suggest a plan); "
+                "legs, back and shoulders also list sets per part (targets).",
     }
 
 
@@ -395,7 +435,7 @@ TOOLS = [
      {"exercise": {"type": "string"}, "person": PERSON, "since": {"type": "string", "description": "YYYY-MM-DD"}},
      t_exercise_history),
     ("training_balance", "Sets per muscle group over a period (default the last 56 days), with when each muscle was "
-     "last trained, the exercises used, workouts per week and cardio minutes. Use it to spot neglected areas.",
+     "last trained, the exercises used, sets per part for legs, back and shoulders (quads, hamstrings, lats, rear delts…), workouts per week and cardio minutes. Use it to spot neglected areas.",
      {"days": {"type": "integer", "description": "Default 56"}, "person": PERSON}, t_training_balance),
 ]
 

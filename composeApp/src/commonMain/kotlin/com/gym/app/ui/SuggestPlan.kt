@@ -30,10 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
 import com.gym.app.MuscleLoad
+import com.gym.app.Target
 import com.gym.app.planName
 
 /**
@@ -72,7 +76,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                                 "(${suggestion.workouts} workout${if (suggestion.workouts == 1) "" else "s"}):",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        suggestion.loads.forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested) }
+                        suggestion.loads.forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent) }
                         if (suggestion.rested.isNotEmpty()) {
                             Text(
                                 "Resting ${planName(suggestion.rested)}: trained in the last 2 workouts.",
@@ -87,7 +91,12 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                         }
                         suggestion.plan.exercises.forEach { ex ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(ex.name, Modifier.weight(1f))
+                                Column(Modifier.weight(1f)) {
+                                    Text(ex.name)
+                                    suggestion.targets[ex.id]?.takeIf { Target.of(it.region).size > 1 }?.let {
+                                        Text(it.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                                 Text("${ex.sets} × ${ex.reps}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -119,8 +128,9 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
 }
 
 @Composable
-private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean) {
-    Row(Modifier.fillMaxWidth().alpha(if (resting) 0.45f else 1f)) {
+private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: Set<Target>) {
+    Column(Modifier.fillMaxWidth().alpha(if (resting) 0.45f else 1f)) {
+    Row(Modifier.fillMaxWidth()) {
         Text(
             load.muscle.label,
             Modifier.weight(1f),
@@ -132,5 +142,21 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean) {
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+    // Legs, back and shoulders: sets per part, least trained first; just-trained parts are faded.
+    if (load.targets.size > 1) {
+        val faded = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        Text(
+            buildAnnotatedString {
+                load.targets.forEachIndexed { i, t ->
+                    if (i > 0) append(" · ")
+                    if (t.target in recent && !resting) withStyle(SpanStyle(color = faded)) { append("${t.target.label} ${t.sets}") }
+                    else append("${t.target.label} ${t.sets}")
+                }
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     }
 }
