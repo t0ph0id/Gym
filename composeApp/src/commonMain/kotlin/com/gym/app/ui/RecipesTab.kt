@@ -1,5 +1,17 @@
 package com.gym.app.ui
 
+import androidx.compose.runtime.collectAsState
+
+import com.gym.app.WARM_UP_MUSCLES
+
+import com.gym.app.Muscle
+
+import com.gym.app.KIND_WARM_UP
+
+import com.gym.app.KIND_RECIPE
+
+import androidx.compose.material.icons.filled.SelfImprovement
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,8 +82,14 @@ import com.gym.app.Recipe
 import com.gym.app.firstUrl
 import com.gym.app.formatDateTime
 
-/** What the Recipes tab is showing: search, filters and open dialogs. */
-class RecipesUi {
+/** What the Saved tab is showing: recipes or warm-ups, search, filters and open dialogs. */
+class RecipesUi(private val vm: GymViewModel) {
+    /** Showing warm-up routines instead of recipes (kept in the view model, so it survives visiting a workout). */
+    var warmUps: Boolean
+        get() = vm.savedShowsWarmUps
+        set(value) { vm.savedShowsWarmUps = value }
+    /** Warm-ups for this muscle only ([Muscle] name). */
+    var muscle by mutableStateOf<String?>(null)
     var adding by mutableStateOf(false)
     var editing by mutableStateOf<Recipe?>(null)
     var query by mutableStateOf("")
@@ -80,23 +98,30 @@ class RecipesUi {
 }
 
 @Composable
-fun rememberRecipesUi(): RecipesUi = remember { RecipesUi() }
+fun rememberRecipesUi(vm: GymViewModel): RecipesUi = remember(vm) { RecipesUi(vm) }
 
 /**
  * Home's Recipes tab as list items: the header (add, search, filters) and then one item per recipe,
  * so only the cards on screen are drawn, however many recipes you collect.
  */
-fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, recipes: List<Recipe>) {
+fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, all: List<Recipe>) {
+    // Recipes and warm-up routines share this tab (and the same list); the chips pick which.
+    val recipes = all.filter { it.isWarmUp == ui.warmUps }
     item(key = "recipes-head") { RecipesHeader(ui, recipes) }
     if (recipes.isEmpty()) {
-        item(key = "recipes-empty") { EmptyState("No recipes yet", "Links you save show up here for both of you.") }
+        item(key = "recipes-empty") {
+            if (ui.warmUps) EmptyState("No warm-ups yet", "Save warm-up routines (e.g. from Instagram) and tag their muscles; a workout shows the ones for its muscles.")
+            else EmptyState("No recipes yet", "Links you save show up here for both of you.")
+        }
         return
     }
     val q = ui.query.trim().lowercase()
     val shown = recipes.filter { r ->
-        (!ui.favouritesOnly || r.favourite) && (ui.tag == null || ui.tag in r.tags) &&
+        (!ui.favouritesOnly || r.favourite) &&
+            (if (ui.warmUps) ui.muscle == null || ui.muscle in r.muscles else ui.tag == null || ui.tag in r.tags) &&
             (q.isEmpty() || r.title.lowercase().contains(q) || r.site.lowercase().contains(q) ||
-                r.note.lowercase().contains(q) || r.tags.any { it.lowercase().contains(q) })
+                r.note.lowercase().contains(q) || r.tags.any { it.lowercase().contains(q) } ||
+                r.muscles.any { m -> muscleLabel(m).lowercase().contains(q) })
     }
     if (shown.isEmpty()) item(key = "recipes-none") { EmptyState("No matches", "Try another search or filter.") }
     items(shown, key = { "recipe-" + it.id }) { r ->
@@ -111,21 +136,31 @@ fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, recipes: List<Reci
     }
 }
 
+/** "Shoulders", "Full body & cardio" for a stored [Muscle] name. */
+internal fun muscleLabel(name: String): String = Muscle.entries.firstOrNull { it.name == name }?.label ?: name
+
 @Composable
 private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
+    val what = if (ui.warmUps) "warm-up" else "recipe"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!ui.warmUps, onClick = { ui.warmUps = false; ui.query = "" }, label = { Text("Recipes") },
+                leadingIcon = { Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp)) })
+            FilterChip(ui.warmUps, onClick = { ui.warmUps = true; ui.query = "" }, label = { Text("Warm-ups") },
+                leadingIcon = { Icon(Icons.Default.SelfImprovement, null, Modifier.size(16.dp)) })
+        }
         OutlinedButton(onClick = { ui.adding = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Add, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Add a recipe link")
+            Text("Add a $what link")
         }
         // Only where other apps can share into Gym (not on iPhone yet: that needs a share extension).
         if (com.gym.app.LocalAppPlatform.current.canReceiveShares) Text(
-            "Tip: on a recipe in Chrome, Instagram or any app, tap Share → Gym.",
+            "Tip: on a $what in Chrome, Instagram or any app, tap Share → Gym.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         ) else Text(
-            "Tip: copy a recipe's link (Share → Copy Link), then tap Add a recipe link and paste it.",
+            "Tip: copy a $what's link (Share → Copy Link), then tap Add a $what link and paste it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -133,13 +168,15 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
             OutlinedTextField(
                 value = ui.query,
                 onValueChange = { ui.query = it.take(40) },
-                placeholder = { Text("Search recipes") },
+                placeholder = { Text(if (ui.warmUps) "Search warm-ups" else "Search recipes") },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = if (ui.query.isNotEmpty()) ({ IconButton(onClick = { ui.query = "" }) { Icon(Icons.Default.Close, "Clear search") } }) else null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             val tagsInUse = remember(recipes) { recipes.flatMap { it.tags }.distinct().sorted() }
+            // Warm-ups filter by muscle (in body order), recipes by tag.
+            val musclesInUse = remember(recipes) { WARM_UP_MUSCLES.map { it.name }.filter { m -> recipes.any { m in it.muscles } } }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     FilterChip(
@@ -149,7 +186,11 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
                         leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(16.dp)) },
                     )
                 }
-                items(tagsInUse) { t -> FilterChip(ui.tag == t, onClick = { ui.tag = if (ui.tag == t) null else t }, label = { Text(t) }) }
+                if (ui.warmUps) {
+                    items(musclesInUse) { m -> FilterChip(ui.muscle == m, onClick = { ui.muscle = if (ui.muscle == m) null else m }, label = { Text(muscleLabel(m)) }) }
+                } else {
+                    items(tagsInUse) { t -> FilterChip(ui.tag == t, onClick = { ui.tag = if (ui.tag == t) null else t }, label = { Text(t) }) }
+                }
             }
         }
     }
@@ -159,7 +200,20 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
 @Composable
 fun RecipesDialogs(vm: GymViewModel, ui: RecipesUi, recipes: List<Recipe>) {
     if (ui.adding) {
-        AddLinkDialog(onDismiss = { ui.adding = false }, onAdd = { text -> ui.adding = false; vm.recipes.addFromText(text) })
+        AddLinkDialog("", ui.warmUps, onDismiss = { ui.adding = false }) { text, warmUp, muscles ->
+            ui.adding = false
+            ui.warmUps = warmUp
+            vm.recipes.addFromText(text, if (warmUp) KIND_WARM_UP else KIND_RECIPE, muscles)
+        }
+    }
+    // A link shared into Gym from another app: recipe or warm-up?
+    val shared by vm.sharedLink.collectAsState()
+    shared?.let { text ->
+        AddLinkDialog(text, ui.warmUps, onDismiss = { vm.sharedLink.value = null }) { link, warmUp, muscles ->
+            vm.sharedLink.value = null
+            ui.warmUps = warmUp
+            vm.recipes.addFromText(link, if (warmUp) KIND_WARM_UP else KIND_RECIPE, muscles)
+        }
     }
     ui.editing?.let { r ->
         val allTags = (RECIPE_TAG_SUGGESTIONS + recipes.flatMap { it.tags }).distinct()
@@ -187,7 +241,7 @@ private fun RecipeCard(
                 Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Restaurant, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                Icon(if (r.isWarmUp) Icons.Default.SelfImprovement else Icons.Default.Restaurant, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                 r.imageUrl?.let {
                     AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(76.dp))
                 }
@@ -205,8 +259,9 @@ private fun RecipeCard(
                 if (r.note.isNotBlank()) {
                     Text(r.note, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                if (r.tags.isNotEmpty()) {
-                    Text(r.tags.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                val labels = if (r.isWarmUp) r.muscles.map(::muscleLabel) else r.tags
+                if (labels.isNotEmpty()) {
+                    Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -218,9 +273,9 @@ private fun RecipeCard(
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Recipe options") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, if (r.isWarmUp) "Warm-up options" else "Recipe options") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Edit note & tags") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text(if (r.isWarmUp) "Edit note & muscles" else "Edit note & tags") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
                         DropdownMenuItem(text = { Text("Reload picture & title") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; onRefresh() })
                         DropdownMenuItem(text = { Text("Remove") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; onDelete() })
                     }
@@ -230,29 +285,58 @@ private fun RecipeCard(
     }
 }
 
+/**
+ * Saves a link as a recipe or a warm-up (with the muscles it's for). [initial] is a link shared in
+ * from another app (then the field is filled and only the choice is left), or "" to paste one.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddLinkDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
+private fun AddLinkDialog(initial: String, initialWarmUp: Boolean, onDismiss: () -> Unit, onAdd: (String, Boolean, List<String>) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    var warmUp by remember { mutableStateOf(initialWarmUp) }
+    var muscles by remember { mutableStateOf(emptyList<String>()) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (initial.isEmpty()) focus.requestFocus() }
     val valid = firstUrl(text) != null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a recipe link") },
+        title = { Text(if (initial.isEmpty()) "Add a link" else "Save this link") },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.take(2000) },
-                placeholder = { Text("Paste a link") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onAdd(text) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!warmUp, onClick = { warmUp = false }, label = { Text("Recipe") },
+                        leadingIcon = { Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp)) })
+                    FilterChip(warmUp, onClick = { warmUp = true }, label = { Text("Warm-up") },
+                        leadingIcon = { Icon(Icons.Default.SelfImprovement, null, Modifier.size(16.dp)) })
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(2000) },
+                    placeholder = { Text("Paste a link") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                if (warmUp) {
+                    Text("For which muscles?", style = MaterialTheme.typography.labelLarge)
+                    MuscleChips(muscles) { muscles = it }
+                }
+            }
         },
-        confirmButton = { TextButton(onClick = { onAdd(text) }, enabled = valid) { Text("Add") } },
+        confirmButton = { TextButton(onClick = { onAdd(text, warmUp, muscles) }, enabled = valid) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Muscle chips for a warm-up (several can be picked). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MuscleChips(selected: List<String>, onChange: (List<String>) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        WARM_UP_MUSCLES.forEach { m ->
+            FilterChip(m.name in selected, onClick = { onChange(if (m.name in selected) selected - m.name else selected + m.name) }, label = { Text(m.label) })
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -261,6 +345,7 @@ private fun EditRecipeDialog(recipe: Recipe, allTags: List<String>, onDismiss: (
     var title by remember { mutableStateOf(recipe.title) }
     var note by remember { mutableStateOf(recipe.note) }
     var tags by remember { mutableStateOf(recipe.tags) }
+    var muscles by remember { mutableStateOf(recipe.muscles) }
     var newTag by remember { mutableStateOf("") }
     val options = (allTags + tags).distinct()
     fun addTag() {
@@ -270,7 +355,7 @@ private fun EditRecipeDialog(recipe: Recipe, allTags: List<String>, onDismiss: (
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit recipe") },
+        title = { Text(if (recipe.isWarmUp) "Edit warm-up" else "Edit recipe") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -289,13 +374,16 @@ private fun EditRecipeDialog(recipe: Recipe, allTags: List<String>, onDismiss: (
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Tags", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (recipe.isWarmUp) {
+                    Text("Muscles", style = MaterialTheme.typography.labelLarge)
+                    MuscleChips(muscles) { muscles = it }
+                } else Text("Tags", style = MaterialTheme.typography.labelLarge)
+                if (!recipe.isWarmUp) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     options.forEach { t ->
                         FilterChip(t in tags, onClick = { tags = if (t in tags) tags - t else tags + t }, label = { Text(t) })
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!recipe.isWarmUp) Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = newTag,
                         onValueChange = { newTag = it.take(24) },
@@ -311,7 +399,7 @@ private fun EditRecipeDialog(recipe: Recipe, allTags: List<String>, onDismiss: (
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(recipe.copy(title = title.trim().ifEmpty { recipe.title }, note = note.trim(), tags = tags)) },
+                onClick = { onSave(recipe.copy(title = title.trim().ifEmpty { recipe.title }, note = note.trim(), tags = tags, muscles = muscles)) },
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

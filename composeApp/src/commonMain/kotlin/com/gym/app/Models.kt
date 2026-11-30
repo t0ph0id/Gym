@@ -327,7 +327,31 @@ data class Recipe(
     val favourite: Boolean = false,
     val addedBy: String = "",
     val addedAt: Long = 0,
-)
+    /** [KIND_RECIPE] or [KIND_WARM_UP] (a warm-up routine, e.g. an Instagram reel). */
+    val kind: String = KIND_RECIPE,
+    /** For warm-ups: the muscles it's for ([Muscle] names, e.g. "Shoulders"). */
+    val muscles: List<String> = emptyList(),
+) {
+    val isWarmUp: Boolean get() = kind == KIND_WARM_UP
+}
+
+const val KIND_RECIPE = "recipe"
+const val KIND_WARM_UP = "warmup"
+
+/** Muscles a saved warm-up can be for. */
+val WARM_UP_MUSCLES = PLANNED_MUSCLES + Muscle.FullBody
+
+/**
+ * Saved warm-ups for a workout that trains [muscles]: those tagged with one of them, plus full-body
+ * ones. Favourites first, then newest.
+ */
+fun warmUpsFor(links: List<Recipe>, muscles: Set<Muscle>): List<Recipe> =
+    links.filter { r -> r.isWarmUp && r.muscles.any { it in muscles.map(Muscle::name) || it == Muscle.FullBody.name } }
+        .sortedWith(compareByDescending<Recipe> { it.favourite }.thenByDescending { it.addedAt })
+
+/** The muscle groups a workout trains (from its exercises; cardio and unknown ones left out). */
+fun workoutMuscles(workout: Workout, own: Map<String, Muscle> = emptyMap()): Set<Muscle> =
+    workout.exercises.mapNotNull { targetOf(it.name, own)?.region }.toSet()
 
 val RECIPE_TAG_SUGGESTIONS = listOf(
     "Breakfast", "Lunch", "Dinner", "Snack", "Post-workout", "High protein", "Meal prep", "Vegetarian", "Dessert",

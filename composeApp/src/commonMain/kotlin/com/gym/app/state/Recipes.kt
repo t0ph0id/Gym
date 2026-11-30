@@ -1,5 +1,7 @@
 package com.gym.app.state
 
+import com.gym.app.KIND_RECIPE
+import com.gym.app.KIND_WARM_UP
 import com.gym.app.Recipe
 import com.gym.app.UndoNotice
 import com.gym.app.fetchLinkPreview
@@ -32,21 +34,24 @@ class Recipes internal constructor(
      * Saves the first link in [text] (as shared from Chrome, Instagram, ...) straight away, then
      * fills in its title, site and picture from the page. Says what happened in the snackbar.
      */
-    fun addFromText(text: String) {
+    fun addFromText(text: String, kind: String = KIND_RECIPE, muscles: List<String> = emptyList()) {
         val url = firstUrl(text)
         if (url == null) {
             ctx.message.value = "There's no link in that"
             return
         }
         list.value.firstOrNull { sameLink(it.url, url) }?.let {
-            ctx.message.value = "Already in Recipes: ${it.title}"
+            ctx.message.value = "Already saved: ${it.title}"
             return
         }
         val site = siteOf(url)
-        val recipe = Recipe(id = newId(), url = url, title = site, site = site, addedBy = uid(), addedAt = nowMillis())
+        val recipe = Recipe(
+            id = newId(), url = url, title = site, site = site, addedBy = uid(), addedAt = nowMillis(),
+            kind = kind, muscles = if (kind == KIND_WARM_UP) muscles else emptyList(),
+        )
         val pid = ctx.currentPid
         ctx.task { ctx.repo.saveRecipe(pid, recipe) }
-        ctx.message.value = "Saved to Recipes"
+        ctx.message.value = if (kind == KIND_WARM_UP) "Saved to Warm-ups" else "Saved to Recipes"
         fillPreview(pid, recipe)
     }
 
@@ -82,7 +87,7 @@ class Recipes internal constructor(
     fun delete(recipe: Recipe) {
         val pid = ctx.currentPid
         ctx.task { ctx.repo.deleteRecipe(pid, recipe.id) }
-        offerUndo(UndoNotice("Recipe removed") { ctx.task { ctx.repo.saveRecipe(pid, recipe) } })
+        offerUndo(UndoNotice(if (recipe.isWarmUp) "Warm-up removed" else "Recipe removed") { ctx.task { ctx.repo.saveRecipe(pid, recipe) } })
     }
 
     /** Same page, ignoring http/https, "www." and a trailing slash. */

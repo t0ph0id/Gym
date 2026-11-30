@@ -115,7 +115,8 @@ private fun Root(vm: GymViewModel) {
         val text = shared ?: return@LaunchedEffect
         if (!paired) return@LaunchedEffect
         platform.consumeSharedText()
-        vm.recipes.addFromText(text)
+        // Saved once you've said what it is (recipe or warm-up).
+        vm.sharedLink.value = text
         vm.showRecipes()
     }
 

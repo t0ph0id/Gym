@@ -108,7 +108,13 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     /** Home's selected tab (0 Plans, 1 History, 2 Progress, 3 Recipes); kept while you visit other screens. */
     var homeTab by mutableIntStateOf(0)
 
-    /** Back to Home on the Recipes tab (after sharing a link into the app). */
+    /** The Saved tab is showing warm-ups (not recipes); kept while you visit other screens. */
+    var savedShowsWarmUps by mutableStateOf(false)
+
+    /** A link shared into Gym from another app, until it's saved as a recipe or warm-up (or dismissed). */
+    val sharedLink = MutableStateFlow<String?>(null)
+
+    /** Back to Home on the Saved tab (after sharing a link into the app). */
     fun showRecipes() {
         stack.clear(); stack.add(Screen.Home)
         homeTab = 3

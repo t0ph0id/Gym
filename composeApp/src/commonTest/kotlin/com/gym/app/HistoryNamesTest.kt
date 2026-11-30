@@ -50,3 +50,27 @@ class HistoryNamesTest {
         assertEquals(listOf("26" to "Oct", "2" to "Nov", "9" to null), weekLabels(weeks))
     }
 }
+
+class SavedWarmUpsTest {
+    private fun link(id: String, vararg muscles: Muscle, fav: Boolean = false, at: Long = 0) =
+        Recipe(id = id, url = "https://x/$id", kind = KIND_WARM_UP, muscles = muscles.map { it.name }, favourite = fav, addedAt = at)
+
+    @Test
+    fun warmUpsForTheWorkoutsMuscles() {
+        val shoulders = link("s", Muscle.Shoulders, at = 1)
+        val legs = link("l", Muscle.Legs, at = 2)
+        val full = link("f", Muscle.FullBody, at = 3)
+        val favShoulders = link("fs", Muscle.Shoulders, Muscle.Back, fav = true, at = 0)
+        val recipe = Recipe(id = "r", url = "https://x/r", muscles = listOf("Shoulders"))
+        val w = Workout(id = "w", exercises = listOf(WorkoutExercise("a", "Lateral raise", 3, 10), WorkoutExercise("b", "Cable curl", 3, 10)))
+        val muscles = workoutMuscles(w)
+        assertEquals(setOf(Muscle.Shoulders, Muscle.Biceps), muscles)
+        // Favourites first, then newest; full-body ones always; never recipes or other muscles.
+        assertEquals(listOf("fs", "f", "s"), warmUpsFor(listOf(shoulders, legs, full, favShoulders, recipe), muscles).map { it.id })
+    }
+
+    @Test
+    fun oldRecipesStayRecipes() {
+        assertEquals(false, Recipe(id = "r").isWarmUp)
+    }
+}

@@ -92,7 +92,7 @@ fun HomeScreen(vm: GymViewModel) {
     val historyLimit by vm.historyLimit.collectAsState()
     val tab = vm.homeTab
     val recipes by vm.recipes.list.collectAsState()
-    val recipesUi = rememberRecipesUi()
+    val recipesUi = rememberRecipesUi(vm)
     var menuOpen by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -160,7 +160,7 @@ fun HomeScreen(vm: GymViewModel) {
                     HomeTab("Plans", tab == 0) { vm.homeTab = 0 }
                     HomeTab("History", tab == 1) { vm.homeTab = 1 }
                     HomeTab("Progress", tab == 2) { vm.homeTab = 2 }
-                    HomeTab("Recipes", tab == 3) { vm.homeTab = 3 }
+                    HomeTab("Saved", tab == 3) { vm.homeTab = 3 }
                 }
             }
             if (tab == 0) {

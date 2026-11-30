@@ -70,6 +70,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import com.gym.app.formatDuration
+import com.gym.app.warmUpsFor
+import com.gym.app.workoutMuscles
+import com.gym.app.toCatalog
 import com.gym.app.GymViewModel
 import com.gym.app.Loading
 import com.gym.app.LocalAppPlatform
@@ -121,6 +124,13 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
     val memory by vm.memory.collectAsState()
 
     val restEndsAt by vm.rest.endsAt.collectAsState()
+    // Saved warm-up routines for the muscles this workout trains (from the Saved tab).
+    val savedLinks by vm.recipes.list.collectAsState()
+    val ownList by vm.ownExercises.list.collectAsState()
+    val savedWarmUps = remember(savedLinks, ownList, workout?.exercises) {
+        workout?.let { w -> warmUpsFor(savedLinks, workoutMuscles(w, ownList.associate { exerciseKey(it.name) to it.toCatalog().muscle })) }.orEmpty()
+    }
+    var showingWarmUps by remember { mutableStateOf(false) }
     val platform = LocalAppPlatform.current
     // The screen stays on while the workout is running (phones on a bench time out mid-set).
     DisposableEffect(active, workout != null) {
@@ -238,7 +248,8 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 val healthWindow = (workout.startedAt - 3 * 60 * 60_000L)..(workout.finishedAt ?: Long.MAX_VALUE)
                 // Lazy index of the first exercise card: gym line, summary (finished), warm-up.
                 val showExtras = cardioExtras.isNotEmpty() && workout.includes(vm.uid)
-                val firstCard = 1 + (if (!active) 1 else 0) + (if (showExtras) 1 else 0) + (if (!workout.warmUp.isEmpty) 1 else 0)
+                val firstCard = 1 + (if (!active) 1 else 0) + (if (showExtras) 1 else 0) + (if (!workout.warmUp.isEmpty) 1 else 0) +
+                    (if (savedWarmUps.isNotEmpty() && !readOnly) 1 else 0)
                 LazyColumn(
                 Modifier.fillMaxSize().padding(pad).imePadding(),
                 state = listState,
@@ -286,6 +297,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                             onDismiss = { vm.dismissedCardio += it.session.start; cardioExtras = cardioExtras - it },
                         )
                     }
+                }
+                if (savedWarmUps.isNotEmpty() && !readOnly) {
+                    item(key = "savedWarmUps") { SavedWarmUpsLink(savedWarmUps) { showingWarmUps = true } }
                 }
                 if (!workout.warmUp.isEmpty && readOnly) {
                     item(key = "warmUp") { CircuitSummary("Warm-up", workout.warmUp) }
@@ -363,6 +377,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
         }
     }
 
+    if (showingWarmUps) SavedWarmUpsDialog(savedWarmUps) { showingWarmUps = false }
     if (confirmFinish && workout != null) {
         val done = sets.count { it.done }
         AlertDialog(
