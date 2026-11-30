@@ -4,6 +4,7 @@ package com.gym.app
  * "Suggest a plan": a plan built around the muscles you've trained least lately. Plain rules, no
  * AI: count each person's finished sets per muscle over the last few weeks (from ProgressPoints),
  * take the least trained muscles, and pick exercises for them, ones you already do first.
+ * Muscles from the last couple of workouts are rested, so it doesn't suggest them again straight away.
  */
 
 /** Muscles a suggested plan can focus on (cardio and "Other" are left out). */
@@ -24,7 +25,35 @@ data class PlanSuggestion(
     val days: Int,
     /** Finished workouts in the period that the sets came from. */
     val workouts: Int,
+    /** Muscles left out because they were trained in the last [RECENT_WORKOUTS] workouts. */
+    val rested: List<Muscle> = emptyList(),
 )
+
+/** Muscles from this many latest workouts get a rest... */
+const val RECENT_WORKOUTS = 2
+
+/** ...if those workouts were within this many days. */
+const val REST_DAYS = 7
+
+/**
+ * Muscles worked in the last [count] workouts of [members] that finished within [withinDays] of
+ * [now]. Either partner's workouts count, so "Both of us" rests what either of you just trained.
+ */
+fun recentMuscles(
+    points: List<ProgressPoint>,
+    members: List<String>,
+    now: Long,
+    own: Map<String, Muscle> = emptyMap(),
+    count: Int = RECENT_WORKOUTS,
+    withinDays: Int = REST_DAYS,
+): Set<Muscle> {
+    val mine = points.filter { it.uid in members && it.sets > 0 }
+    val recent = mine.groupBy { it.workoutId }.mapValues { (_, p) -> p.maxOf { it.at } }
+        .entries.sortedByDescending { it.value }.take(count)
+        .filter { it.value >= now - withinDays * 86_400_000L }.map { it.key }.toSet()
+    return mine.filter { it.workoutId in recent }.mapNotNull { muscleOf(it.exercise, own) }
+        .filter { it in PLANNED_MUSCLES }.toSet()
+}
 
 /** The muscle an exercise works: built-in catalogue first, then your own exercises. */
 fun muscleOf(name: String, own: Map<String, Muscle> = emptyMap()): Muscle? =
@@ -68,7 +97,11 @@ fun suggestPlan(
     val ownMuscles = own.associate { exerciseKey(it.name) to it.muscle }
     val from = now - days * 86_400_000L
     val loads = muscleLoads(points, members, from, ownMuscles)
-    val focus = loads.take(focusCount).map { it.muscle }
+    // Skip what was just trained; if that leaves too few, top up with the least trained of those.
+    val recent = recentMuscles(points, members, now, ownMuscles)
+    val (resting, fresh) = loads.partition { it.muscle in recent }
+    val focus = (fresh + resting).take(focusCount).map { it.muscle }
+    val rested = resting.map { it.muscle }.filter { it !in focus }
 
     // When each exercise was last done, and how often each kind of equipment is used.
     val lastDone = mine.groupBy { it.exerciseKey }.mapValues { (_, p) -> p.maxOf { it.at } }
@@ -96,7 +129,7 @@ fun suggestPlan(
         mobility = mobility.copy(health = emptyMap()),
     )
     val workouts = mine.filter { it.at >= from }.map { it.workoutId }.distinct().size
-    return PlanSuggestion(plan, focus, loads, days, workouts)
+    return PlanSuggestion(plan, focus, loads, days, workouts, rested)
 }
 
 /** "Back, Biceps & Glutes" */

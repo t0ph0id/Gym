@@ -29,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
 import com.gym.app.MuscleLoad
+import com.gym.app.planName
 
 /**
  * "Suggest a plan": shows the muscles trained least in the last 8 weeks and a plan for them, which
@@ -70,7 +72,14 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                                 "(${suggestion.workouts} workout${if (suggestion.workouts == 1) "" else "s"}):",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        suggestion.loads.forEach { LoadRow(it, it.muscle in suggestion.focus) }
+                        suggestion.loads.forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested) }
+                        if (suggestion.rested.isNotEmpty()) {
+                            Text(
+                                "Resting ${planName(suggestion.rested)}: trained in the last 2 workouts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         HorizontalDivider()
                         Text(suggestion.plan.name, style = MaterialTheme.typography.titleMedium)
                         suggestion.plan.warmUp.takeUnless { it.isEmpty }?.let {
@@ -110,8 +119,8 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
 }
 
 @Composable
-private fun LoadRow(load: MuscleLoad, focus: Boolean) {
-    Row(Modifier.fillMaxWidth()) {
+private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean) {
+    Row(Modifier.fillMaxWidth().alpha(if (resting) 0.45f else 1f)) {
         Text(
             load.muscle.label,
             Modifier.weight(1f),
@@ -119,7 +128,7 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean) {
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            "${load.sets} set${if (load.sets == 1) "" else "s"}",
+            (if (resting) "resting · " else "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

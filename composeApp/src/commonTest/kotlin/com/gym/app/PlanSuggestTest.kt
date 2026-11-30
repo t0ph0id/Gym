@@ -63,10 +63,9 @@ class PlanSuggestTest {
     @Test
     fun bothPartnersCountTogether() {
         val s = suggestPlan(history, listOf("chris", "tester"), now, makeId = ::id)!!
-        // Back and biceps were trained by Tester, so they're no longer the gaps.
-        assertTrue(Muscle.Back !in s.focus)
-        assertTrue(Muscle.Biceps !in s.focus)
-        assertEquals(listOf(Muscle.Glutes, Muscle.Core), s.focus.take(2))
+        // Back and biceps were trained by Tester, so they're no longer the top gaps. Legs, chest,
+        // shoulders and triceps are resting, so biceps (fewer sets than back) fills the third spot.
+        assertEquals(listOf(Muscle.Glutes, Muscle.Core, Muscle.Biceps), s.focus)
     }
 
     @Test
@@ -98,5 +97,48 @@ class PlanSuggestTest {
     fun planNames() {
         assertEquals("Back", planName(listOf(Muscle.Back)))
         assertEquals("Back & Core", planName(listOf(Muscle.Back, Muscle.Core)))
+    }
+
+    @Test
+    fun restsMusclesFromTheLastTwoWorkouts() {
+        // Yesterday glutes and core, the day before biceps: all three were the gaps.
+        val pts = history + point("chris", "Hip thrust", 3, 0, "today") + point("chris", "Crunch", 3, 0, "today")
+        val s = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!
+        assertTrue(Muscle.Glutes !in s.focus && Muscle.Core !in s.focus, "${s.focus}")
+        assertEquals(Muscle.Biceps, s.focus.first())
+        // The older of the last two workouts (chest, shoulders, triceps yesterday) rests too.
+        assertTrue(Muscle.Chest !in s.focus)
+        assertTrue(Muscle.Glutes in s.rested && Muscle.Core in s.rested)
+        assertEquals(3, s.focus.size)
+    }
+
+    @Test
+    fun oldWorkoutsDontRestAnything() {
+        val old = listOf(point("chris", "Hip thrust", 3, 20, "a"), point("chris", "Lat pulldown", 3, 30, "b"))
+        assertTrue(recentMuscles(old, listOf("chris"), now).isEmpty())
+        val s = suggestPlan(old, listOf("chris"), now, makeId = ::id)!!
+        assertTrue(s.rested.isEmpty())
+    }
+
+    @Test
+    fun partnersRecentWorkoutsRestToo() {
+        val pts = history + point("tester", "Hip thrust", 3, 0, "today")
+        assertTrue(Muscle.Glutes in recentMuscles(pts, listOf("chris", "tester"), now))
+        assertTrue(Muscle.Glutes !in recentMuscles(pts, listOf("chris"), now))
+    }
+
+    @Test
+    fun topsUpFromRestedMusclesWhenTooFewAreLeft() {
+        // Everything but core was trained in the last two workouts.
+        val pts = listOf(
+            point("chris", "Smith squat", 3, 1, "a"), point("chris", "Hip thrust", 3, 1, "a"),
+            point("chris", "Lat pulldown", 3, 1, "a"), point("chris", "Chest press machine", 3, 0, "b"),
+            point("chris", "Shoulder press machine", 3, 0, "b"), point("chris", "Triceps pushdown", 3, 0, "b"),
+            point("chris", "Dumbbell curl", 3, 0, "b"),
+        )
+        val s = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!
+        assertEquals(Muscle.Core, s.focus.first())
+        assertEquals(3, s.focus.size)
+        assertEquals(5, s.rested.size)
     }
 }
