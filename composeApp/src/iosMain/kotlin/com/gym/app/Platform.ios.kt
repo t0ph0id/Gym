@@ -10,7 +10,7 @@ import kotlin.random.Random
 
 /** iOS has no system Back button; screens' own back arrows (and swipe-back later) handle it. */
 @Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = SwipeBackHandler(enabled, onBack)
 
 /** iPhone apps go back with a swipe from the left edge (see [edgeSwipeBack]). */
 actual val swipeFromEdgeGoesBack: Boolean = true

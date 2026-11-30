@@ -68,9 +68,9 @@ internal fun SetupLine(isometric: Boolean, brand: String?, otherGym: String?, gr
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            parts.joinToString(" · ").ifEmpty { "Setup: grip, type, machine, gym" },
+            parts.joinToString(" · ").ifEmpty { "Setup" },
             style = MaterialTheme.typography.labelMedium,
-            color = if (parts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            color = if (parts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             else MaterialTheme.colorScheme.tertiary,
         )
     }
@@ -193,7 +193,7 @@ internal fun NoteLine(note: String?, onClick: () -> Unit) {
         Text(
             note ?: "Add note",
             style = MaterialTheme.typography.labelSmall,
-            color = if (note != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            color = if (note != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

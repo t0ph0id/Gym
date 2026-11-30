@@ -104,12 +104,14 @@ internal fun ExerciseCard(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ExerciseThumbnail(
-                    catalogEntry,
-                    44.dp,
-                    onClick = catalogEntry?.let { { showDetails = true } },
-                )
-                Spacer(Modifier.width(12.dp))
+                if (hasThumbnail(catalogEntry)) {
+                    ExerciseThumbnail(
+                        catalogEntry,
+                        44.dp,
+                        onClick = catalogEntry?.let { { showDetails = true } },
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         exercise.name,
@@ -311,8 +313,10 @@ internal fun CollapsedExerciseCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ExerciseThumbnail(catalogEntry, 32.dp)
-            Spacer(Modifier.width(12.dp))
+            if (hasThumbnail(catalogEntry)) {
+                ExerciseThumbnail(catalogEntry, 32.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(exerciseLabel(exercise.name, grip = exercise.grip), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -351,8 +355,10 @@ internal fun FinishedExerciseCard(
     val catalogEntry = findExercise(exercise.name)
     Card(onClick = onEdit, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.fillMaxWidth().padding(12.dp)) {
-            ExerciseThumbnail(catalogEntry, 36.dp)
-            Spacer(Modifier.width(12.dp))
+            if (hasThumbnail(catalogEntry)) {
+                ExerciseThumbnail(catalogEntry, 36.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     exerciseLabel(exercise.name, exercise.isometric, exercise.grip),

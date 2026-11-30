@@ -200,7 +200,7 @@ internal fun NumberField(
                 contentAlignment = Alignment.Center,
             ) {
                 if (text.isEmpty()) {
-                    Text(placeholder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                    Text(placeholder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
                 }
                 inner()
             }

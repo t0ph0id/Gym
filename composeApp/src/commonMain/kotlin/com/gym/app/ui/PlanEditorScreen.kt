@@ -59,6 +59,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gym.app.Circuit
 import com.gym.app.Equipment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import com.gym.app.GRIP_SUGGESTIONS
 import com.gym.app.GymViewModel
 import com.gym.app.Plan
@@ -166,7 +173,7 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
                 ) {
                     Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add exercises")
+                    Text("Add exercise")
                 }
             }
             item(key = "mobility") {
@@ -258,10 +265,17 @@ private fun ExerciseEditor(
     var menu by remember { mutableStateOf(false) }
     val catalogEntry = findExercise(ex.name)
     var showDetails by remember { mutableStateOf(false) }
+    // Type, grip and machine stay folded into one line until tapped, so more exercises fit on screen.
+    var setupOpen by rememberSaveable(ex.id) { mutableStateOf(false) }
+    // Brand matters for machines and cables (or exercises we don't know); grip not for dumbbells or kettlebells.
+    val machineLike = catalogEntry == null || catalogEntry.equipment == Equipment.Machine ||
+        catalogEntry.equipment == Equipment.Cable
+    val showBrand = machineLike && brandOptions.isNotEmpty()
+    val showGrip = ex.grip != null || catalogEntry?.equipment !in listOf(Equipment.Dumbbell, Equipment.Kettlebell)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ExerciseThumbnail(
+                if (hasThumbnail(catalogEntry)) ExerciseThumbnail(
                     catalogEntry,
                     48.dp,
                     modifier = Modifier.padding(top = 6.dp, end = 10.dp),
@@ -308,40 +322,58 @@ private fun ExerciseEditor(
                 Stepper("Sets", ex.sets, 1..10) { onChange(ex.copy(sets = it)) }
                 Stepper("Reps", ex.reps, 1..50) { onChange(ex.copy(reps = it)) }
             }
+            // One line: what's set, or the defaults. Tap to change.
+            val setup = listOfNotNull(
+                if (ex.isometric) "Isometric" else "Normal",
+                if (showGrip) ex.grip ?: "any grip" else null,
+                if (showBrand) ex.brand ?: "any machine" else null,
+            ).joinToString(" · ")
             Row(
-                Modifier.padding(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).clickable { setupOpen = !setupOpen }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilterChip(!ex.isometric, onClick = { onChange(ex.copy(isometric = false)) }, label = { Text("Normal") })
-                FilterChip(ex.isometric, onClick = { onChange(ex.copy(isometric = true)) }, label = { Text("Isometric") })
+                Icon(Icons.Default.Tune, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(setup, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Icon(
+                    if (setupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    if (setupOpen) "Hide setup" else "Change type, grip or machine",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            // Grip or handle: each one keeps its own weights.
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Grip", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilterChip(ex.grip == null, onClick = { onChange(ex.copy(grip = null)) }, label = { Text("Any") })
-                (listOfNotNull(ex.grip?.takeIf { g -> GRIP_SUGGESTIONS.none { it.equals(g, true) } }) + GRIP_SUGGESTIONS).forEach { g ->
-                    FilterChip(ex.grip.equals(g, true), onClick = { onChange(ex.copy(grip = g)) }, label = { Text(g) })
-                }
-            }
-            // Brand matters for machines and cables (or exercises we don't know).
-            val machineLike = catalogEntry == null || catalogEntry.equipment == Equipment.Machine ||
-                catalogEntry.equipment == Equipment.Cable
-            if (machineLike && brandOptions.isNotEmpty()) {
+            if (setupOpen) {
                 Row(
+                    Modifier.padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilterChip(!ex.isometric, onClick = { onChange(ex.copy(isometric = false)) }, label = { Text("Normal") })
+                    FilterChip(ex.isometric, onClick = { onChange(ex.copy(isometric = true)) }, label = { Text("Isometric") })
+                }
+                // Grip or handle: each one keeps its own weights.
+                if (showGrip) Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Machine", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilterChip(ex.brand == null, onClick = { onChange(ex.copy(brand = null)) }, label = { Text("Any") })
-                    brandOptions.forEach { b ->
-                        FilterChip(ex.brand == b, onClick = { onChange(ex.copy(brand = b)) }, label = { Text(b) })
+                    Text("Grip", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilterChip(ex.grip == null, onClick = { onChange(ex.copy(grip = null)) }, label = { Text("Any") })
+                    (listOfNotNull(ex.grip?.takeIf { g -> GRIP_SUGGESTIONS.none { it.equals(g, true) } }) + GRIP_SUGGESTIONS).forEach { g ->
+                        FilterChip(ex.grip.equals(g, true), onClick = { onChange(ex.copy(grip = g)) }, label = { Text(g) })
+                    }
+                }
+                if (showBrand) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Machine", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilterChip(ex.brand == null, onClick = { onChange(ex.copy(brand = null)) }, label = { Text("Any") })
+                        brandOptions.forEach { b ->
+                            FilterChip(ex.brand == b, onClick = { onChange(ex.copy(brand = b)) }, label = { Text(b) })
+                        }
                     }
                 }
             }

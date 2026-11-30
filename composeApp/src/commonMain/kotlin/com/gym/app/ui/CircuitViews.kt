@@ -89,7 +89,10 @@ fun CircuitEditor(
             if (circuit.isEmpty) {
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Stepper("Rounds", circuit.rounds, 1..10) { onChange(circuit.copy(rounds = it)) }
+                // Rounds only mean something for a circuit of several moves (or one already set).
+                if (circuit.exercises.size > 1 || circuit.rounds > 1) {
+                    Stepper("Rounds", circuit.rounds, 1..10) { onChange(circuit.copy(rounds = it)) }
+                }
                 circuit.exercises.forEachIndexed { i, name ->
                     CircuitRow(
                         name,
@@ -188,7 +191,8 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
     if (useHealth) LaunchedEffect(Unit) { load(ask = false) }
     var text by remember { mutableStateOf(TextFieldValue(minutes?.toString().orEmpty(), TextRange(0, minutes?.toString()?.length ?: 0))) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // With watch sessions to pick from, the keyboard would cover them: it opens only on a tap then.
+    LaunchedEffect(Unit) { if (!useHealth) focus.requestFocus() }
     val value = text.text.toIntOrNull()?.takeIf { it in 1..300 }
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -1,9 +1,11 @@
 package com.gym.app
 
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -16,20 +18,53 @@ import kotlin.math.abs
 expect val swipeFromEdgeGoesBack: Boolean
 
 /**
- * Goes back when a finger starts at the left edge and drags right, like iPhone apps. It only watches
+ * Back handlers for the swipe, like Android's back dispatcher: the newest enabled one wins, so a
+ * screen with unsaved changes can ask first (the app's own "go back a screen" is registered first).
+ */
+internal object SwipeBackHandlers {
+    class Entry(var enabled: Boolean, var onBack: () -> Unit)
+
+    private val entries = mutableListOf<Entry>()
+
+    fun add(entry: Entry) { entries += entry }
+    fun remove(entry: Entry) { entries -= entry }
+
+    /** Runs the newest enabled handler; false if there was none. */
+    fun back(): Boolean {
+        val entry = entries.lastOrNull { it.enabled } ?: return false
+        entry.onBack()
+        return true
+    }
+}
+
+/** Registers [onBack] for the edge swipe while this is in the composition (iPhone's PlatformBackHandler). */
+@Composable
+fun SwipeBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    val entry = remember { SwipeBackHandlers.Entry(enabled, onBack) }
+    SideEffect {
+        entry.enabled = enabled
+        entry.onBack = onBack
+    }
+    DisposableEffect(entry) {
+        SwipeBackHandlers.add(entry)
+        onDispose { SwipeBackHandlers.remove(entry) }
+    }
+}
+
+/**
+ * Goes back when a finger starts at the left edge and drags right, like iPhone apps. It asks the newest
+ * [SwipeBackHandler], so screens can confirm first. It only watches
  * (nothing is taken from the screens underneath) until the swipe is long enough, so lists still
  * scroll and fields still take taps, and a mostly vertical drag is left alone.
  */
-fun Modifier.edgeSwipeBack(enabled: Boolean, onBack: () -> Unit): Modifier = composed {
-    val isEnabled by rememberUpdatedState(enabled)
-    val back by rememberUpdatedState(onBack)
+fun Modifier.edgeSwipeBack(): Modifier = composed {
     pointerInput(Unit) {
         val edge = 24.dp.toPx()
         val needed = 80.dp.toPx()
         val vertical = 24.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (!isEnabled || down.position.x > edge) return@awaitEachGesture
+            if (down.position.x > edge) return@awaitEachGesture
             var dx = 0f
             var dy = 0f
             while (true) {
@@ -41,8 +76,7 @@ fun Modifier.edgeSwipeBack(enabled: Boolean, onBack: () -> Unit): Modifier = com
                 dy += d.y
                 if (abs(dy) > vertical && abs(dy) > abs(dx)) break
                 if (dx > needed) {
-                    change.consume()
-                    back()
+                    if (SwipeBackHandlers.back()) change.consume()
                     break
                 }
             }

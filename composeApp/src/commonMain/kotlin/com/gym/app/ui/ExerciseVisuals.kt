@@ -80,6 +80,11 @@ fun findExercise(name: String): CatalogExercise? =
     Catalog.find(name) ?: MobilityCatalog.find(name) ?: LocalCustomCatalog.current.byKey[exerciseKey(name)]
 
 /** Square photo of the start position; a dumbbell icon when there's no photo (or while offline). */
+/** Whether [exercise] has a photo to show (catalogue picture or your own); otherwise thumbnails are left out. */
+@Composable
+fun hasThumbnail(exercise: CatalogExercise?): Boolean =
+    exercise?.customId?.let { LocalCustomCatalog.current.photos[it] } != null || exercise?.thumbnailUrl != null
+
 @Composable
 fun ExerciseThumbnail(
     exercise: CatalogExercise?,

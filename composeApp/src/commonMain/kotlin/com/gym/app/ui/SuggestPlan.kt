@@ -129,7 +129,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
 
 @Composable
 private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: Set<Target>) {
-    Column(Modifier.fillMaxWidth().alpha(if (resting) 0.45f else 1f)) {
+    Column(Modifier.fillMaxWidth().alpha(if (resting) 0.6f else 1f)) {
     Row(Modifier.fillMaxWidth()) {
         Text(
             load.muscle.label,
@@ -145,7 +145,7 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
     }
     // Legs, back and shoulders: sets per part, least trained first; just-trained parts are faded.
     if (load.targets.size > 1) {
-        val faded = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        val faded = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         Text(
             buildAnnotatedString {
                 load.targets.forEachIndexed { i, t ->

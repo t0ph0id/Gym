@@ -128,7 +128,7 @@ private fun Root(vm: GymViewModel) {
                 OnboardingScreen(vm, session.profile?.name ?: vm.googleDisplayName())
             else -> {
                 PlatformBackHandler(enabled = vm.stack.size > 1) { vm.back() }
-                Box(if (swipeFromEdgeGoesBack) Modifier.edgeSwipeBack(vm.stack.size > 1) { vm.back() } else Modifier) {
+                Box(if (swipeFromEdgeGoesBack) Modifier.edgeSwipeBack() else Modifier) {
                     when (val screen = vm.stack.last()) {
                         Screen.Home -> HomeScreen(vm)
                         is Screen.EditPlan -> PlanEditorScreen(vm, screen.planId)
