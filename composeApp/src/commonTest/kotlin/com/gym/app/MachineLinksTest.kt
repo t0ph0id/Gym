@@ -97,4 +97,25 @@ class MachineLinksTest {
         val points = listOf(point(home, "home", 1, 14.0), point(evo, "oerlikon", 2, 16.0)).withLinks(emptyMap()) { isFreeWeight(it) }
         assertEquals(Trend(TrendKind.Up, "↑ 2 kg"), progressRows(points, listOf(chris)).single().people.getValue(chris).trend)
     }
+
+    @Test
+    fun linkingDuringAWorkoutFillsTheSets() {
+        // At Wiedikon for the first time; Oerlikon's Technogym machine last had 50 kg.
+        val memory = WeightMemory(mapOf(chris to LastWeights(
+            weights = mapOf(a to 50.0, "hip adduction machine@oerlikon" to 50.0),
+            last = mapOf(a to Performance(listOf(SetRecord(50.0, 10)), at = 200), "hip adduction machine@oerlikon" to Performance(listOf(SetRecord(50.0, 10)), at = 200)),
+        )), "oerlikon")
+        val w = Workout(id = "w", gymId = "wiedikon", exercises = listOf(add), startedAt = 300)
+        // Offered: Oerlikon's branded setup only (it hides the plain one).
+        assertEquals(listOf(a), memory.doneElsewhere(listOf(chris), add.name, "wiedikon", false, null).keys.toList())
+        val empty = (0..2).map { WorkoutSet(id = "s$it", exerciseId = "x", uid = chris, order = it, weight = null, reps = 10) }
+        val typed = empty[2].copy(weight = 30.0)
+        val links = linkSetup(emptyMap(), b, a)
+        assertEquals(setOf(a, b), sameMachine(b, links))
+        val refilled = memory.relinked(links).refill(w, w, empty.take(2) + typed, chris, 400, previous = memory)
+        // The empty sets get 50 kg; the one you typed into is kept.
+        assertEquals(listOf(50.0, 50.0), refilled.map { it.weight })
+        // Unlinking takes just this gym out.
+        assertTrue(linkSetup(links, b, null).isEmpty())
+    }
 }

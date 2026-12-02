@@ -1,5 +1,10 @@
 package com.gym.app.ui
 
+import androidx.compose.runtime.collectAsState
+import com.gym.app.formatWeight
+import com.gym.app.gymLevel
+import com.gym.app.sameMachine
+import com.gym.app.weightKeys
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,8 +58,16 @@ import androidx.compose.ui.semantics.contentDescription
 
 /** "Wide grip · Isometric · gym80 · at Hotel gym", or a faint "Setup" prompt when nothing is set. */
 @Composable
-internal fun SetupLine(isometric: Boolean, brand: String?, otherGym: String?, grip: String? = null, onClick: () -> Unit) {
-    val parts = listOfNotNull(grip, "Isometric".takeIf { isometric }, brand, otherGym?.let { "at $it" })
+internal fun SetupLine(
+    isometric: Boolean,
+    brand: String?,
+    otherGym: String?,
+    grip: String? = null,
+    /** Gyms where it's linked as the same machine ("Evo Oerlikon"). */
+    sameAs: String? = null,
+    onClick: () -> Unit,
+) {
+    val parts = listOfNotNull(grip, "Isometric".takeIf { isometric }, brand, otherGym?.let { "at $it" }, sameAs?.let { "same as $it" })
     Row(
         Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -84,13 +97,23 @@ internal fun ExerciseSetupDialog(
     workoutGymId: String,
     exercise: WorkoutExercise,
     onDismiss: () -> Unit,
-    onSave: (gymId: String?, brand: String?, isometric: Boolean, grip: String?) -> Unit,
+    /** [linkTo]: a setup at another gym it's the same machine as; [unlink]: no longer linked. */
+    onSave: (gymId: String?, brand: String?, isometric: Boolean, grip: String?, linkTo: String?, unlink: Boolean) -> Unit,
 ) {
     var gymId by remember { mutableStateOf(exercise.gymId ?: workoutGymId) }
     var grip by remember { mutableStateOf(exercise.grip.orEmpty()) }
     var isometric by remember { mutableStateOf(exercise.isometric) }
     var brand by remember { mutableStateOf(exercise.brand) }
     val brandOptions = remember(gymId, gyms) { vm.gyms.brandOptions(gymId) }
+
+    // "Same machine as": where you've done it at other gyms (machines only; free weights are shared anyway).
+    val memory by vm.memory.collectAsState()
+    val links = vm.machineLinks()
+    val key = weightKeys(exercise.name, gymId, brand, isometric, grip.trim().ifEmpty { null }).first()
+    val elsewhere = if (vm.isFreeWeight(exercise.name)) emptyMap()
+    else memory.doneElsewhere(listOf(vm.uid) + vm.members().filter { it != vm.uid }, exercise.name, gymId, isometric, grip.trim().ifEmpty { null })
+    val linkedNow = elsewhere.keys.firstOrNull { it in sameMachine(key, links) || gymLevel(it) in sameMachine(key, links) }
+    var sameAs by remember(key) { mutableStateOf(linkedNow) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(exercise.name) },
@@ -119,15 +142,31 @@ internal fun ExerciseSetupDialog(
                         ) { gymId = g.id }
                     }
                 }
+                if (elsewhere.isNotEmpty()) {
+                    Text("Same machine as", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    GymRadioRow(GymLocation(id = "", name = "Not linked"), sameAs == null) { sameAs = null }
+                    elsewhere.forEach { (k, perf) ->
+                        val parts = k.split("@")
+                        val brandName = parts.getOrNull(2)?.let { b -> vm.gyms.brandOptions(parts[1]).firstOrNull { it.equals(b, ignoreCase = true) } ?: b }
+                        val top = perf.sets.mapNotNull { it.weight }.maxOrNull()
+                        val label = listOfNotNull(vm.gymName(parts[1]), brandName, top?.let { "last ${formatWeight(it)} kg" }).joinToString(" · ")
+                        GymRadioRow(GymLocation(id = k, name = label), sameAs == k) { sameAs = k }
+                    }
+                }
                 Text(
-                    "Weights are remembered separately for each grip, gym, brand and type.",
+                    "Weights are remembered separately for each grip, gym, brand and type, unless it's the same machine as at another gym.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(gymId, brand, isometric, grip.trim().ifEmpty { null }) }) { Text("Save") } },
+        confirmButton = {
+            TextButton(onClick = {
+                val changed = sameAs != linkedNow
+                onSave(gymId, brand, isometric, grip.trim().ifEmpty { null }, sameAs.takeIf { changed }, changed && sameAs == null)
+            }) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -124,6 +124,7 @@ internal fun ExerciseCard(
                         brand = exercise.brand,
                         otherGym = exercise.gymId?.let { vm.gymName(it) },
                         grip = exercise.grip,
+                        sameAs = vm.linkedGyms(workout, exercise),
                         onClick = { editingSetup = true },
                     )
                 }
@@ -186,9 +187,9 @@ internal fun ExerciseCard(
                     workoutGymId = workout.gymId ?: vm.homeGymId(),
                     exercise = exercise,
                     onDismiss = { editingSetup = false },
-                    onSave = { gymId, brand, isometric, grip ->
+                    onSave = { gymId, brand, isometric, grip, linkTo, unlink ->
                         editingSetup = false
-                        vm.changeExerciseSetup(workout, sets, exercise.id, gymId, brand, isometric, grip)
+                        vm.changeExerciseSetup(workout, sets, exercise.id, gymId, brand, isometric, grip, linkTo, unlink)
                     },
                 )
             }

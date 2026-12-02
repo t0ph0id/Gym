@@ -26,6 +26,28 @@ class WeightMemory(
         return (m.weights.keys + m.last.keys + m.best.keys).filter { "@" in it && versionOf(it) == versionOf(key) }.toSet() + key
     }
 
+    /** The same memory with other [links] (just changed, before they're saved and read back). */
+    fun relinked(links: Map<String, String>) = WeightMemory(byMember, homeGymId, notesByMember, links, freeWeight)
+
+    /**
+     * Where this exercise version was done at gyms other than [gymId]: setup key → that last session.
+     * [members] in order of preference (yours first); a gym's branded setup hides its plain one.
+     */
+    fun doneElsewhere(members: List<String>, name: String, gymId: String, isometric: Boolean, grip: String?): Map<String, Performance> {
+        val version = versionOf(weightKeys(name, gymId, null, isometric, grip).first())
+        val found = linkedMapOf<String, Performance>()
+        for (m in members) {
+            val last = byMember[m]?.last.orEmpty()
+            for ((key, perf) in last.entries.sortedByDescending { it.value.at }) {
+                val parts = key.split("@")
+                if (parts.size < 2 || parts[0] != version || parts[1] == gymId) continue
+                if (parts.size == 2 && last.keys.any { it.startsWith("$key@") }) continue
+                found.getOrPut(key) { perf }
+            }
+        }
+        return found
+    }
+
     /** [member]'s remembered weights as loaded (null if not loaded or never saved). */
     fun lastWeightsOf(member: String): LastWeights? = byMember[member]
 
@@ -114,12 +136,20 @@ class WeightMemory(
      * aren't ticked off and still hold the old pre-filled weight (typed-in numbers are kept).
      * Returns only the sets that change.
      */
-    fun refill(before: Workout, after: Workout, sets: List<WorkoutSet>, updatedBy: String, now: Long): List<WorkoutSet> =
+    fun refill(
+        before: Workout,
+        after: Workout,
+        sets: List<WorkoutSet>,
+        updatedBy: String,
+        now: Long,
+        /** The memory the sets were filled from, when it differs (a machine was just linked). */
+        previous: WeightMemory = this,
+    ): List<WorkoutSet> =
         sets.mapNotNull { s ->
             if (s.done) return@mapNotNull null
             val exBefore = before.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
             val exAfter = after.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
-            val old = weight(s.uid, before, exBefore)
+            val old = previous.weight(s.uid, before, exBefore)
             val new = weight(s.uid, after, exAfter)
             if (old == new || (s.weight != null && s.weight != old)) null
             else s.copy(weight = new, updatedBy = updatedBy, updatedAt = now)

@@ -328,6 +328,17 @@ val FREE_WEIGHTS = setOf(Equipment.Barbell, Equipment.Dumbbell, Equipment.Kettle
 fun isFreeWeight(name: String, own: Map<String, Equipment> = emptyMap()): Boolean =
     (Catalog.find(name)?.equipment ?: own[exerciseKey(name)]) in FREE_WEIGHTS
 
+/** The gym-wide key for a setup ("exercise@gym", without the brand). */
+fun gymLevel(setupKey: String): String = setupKey.split("@").take(2).joinToString("@")
+
+/** The current gym's setup [key] linked to [other] (joining its group), or unlinked when [other] is null. */
+fun linkSetup(links: Map<String, String>, key: String, other: String?): Map<String, String> {
+    val mine = setOf(key, gymLevel(key))
+    if (other == null) return relinkMachines(links, mine, emptyList())
+    val group = sameMachine(other, links)
+    return relinkMachines(links, mine + group, group + key)
+}
+
 /** A setup key's exercise version: name + isometric + grip, without the gym and brand. */
 fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
 

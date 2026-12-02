@@ -502,6 +502,9 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         brand: String?,
         isometric: Boolean,
         grip: String?,
+        /** "Same machine as": link to this setup at another gym, or unlink ([unlink]); null = unchanged. */
+        linkTo: String? = null,
+        unlink: Boolean = false,
     ) {
         val workoutGym = workout.gymId ?: homeGymId()
         val updated = workout.copy(
@@ -516,9 +519,19 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                 } else it
             },
         )
-        if (updated == workout) return
-        val refilled = refillSets(workout, updated, sets.filter { it.exerciseId == exerciseId })
         val changed = updated.exercises.first { it.id == exerciseId }
+        val links = machineLinks()
+        val key = weightKeys(changed.name, gymOf(updated, changed), changed.brand, changed.isometric, changed.grip).first()
+        val newLinks = if (linkTo != null || unlink) linkSetup(links, key, linkTo) else links
+        if (updated == workout && newLinks == links) return
+        // Linked just now: the sets fill from the other gym's weights straight away.
+        val before = memory.value
+        val refilled = before.relinked(newLinks).refill(workout, updated, sets.filter { it.exerciseId == exerciseId }, uid, nowMillis(), previous = before)
+        if (newLinks != links) {
+            val pid = currentPid
+            task { repo.setMachineLinks(pid, newLinks) }
+            message.value = if (linkTo != null) "Linked as the same machine" else "Unlinked"
+        }
         editExercises(workout.id, refilled) { list -> list.map { if (it.id == exerciseId) changed else it } }
     }
 
@@ -589,6 +602,14 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     }
 
     fun isFreeWeight(name: String): Boolean = freeWeightCheck(ownExercises.list.value)(name)
+
+    /** Other gyms where this exercise's machine is linked as the same one ("Evo Oerlikon"), or null. */
+    fun linkedGyms(workout: Workout, ex: WorkoutExercise): String? {
+        val gym = gymOf(workout, ex)
+        val key = weightKeys(ex.name, gym, ex.brand, ex.isometric, ex.grip).first()
+        return sameMachine(key, machineLinks()).map { it.split("@").getOrNull(1) }.filterNotNull()
+            .filter { it != gym }.distinct().map { gymName(it) }.ifEmpty { null }?.joinToString(", ")
+    }
 
     fun machineLinks(): Map<String, String> = partnership.value?.machineLinks.orEmpty()
 
