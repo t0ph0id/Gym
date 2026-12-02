@@ -35,7 +35,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import com.gym.app.FocusGroup
 import com.gym.app.GymViewModel
+import com.gym.app.partnersOf
 import com.gym.app.MuscleLoad
 import com.gym.app.Target
 import com.gym.app.planName
@@ -50,7 +53,14 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
     val progress by vm.progress.collectAsState()
     var both by remember { mutableStateOf(false) }
     var variant by remember { mutableIntStateOf(0) }
-    val suggestion = remember(progress, both, variant) { vm.planSuggestion(progress, both, variant) }
+    // Focus you picked (up to two groups, newest last); none = least trained ("Auto").
+    var groups by remember { mutableStateOf(listOf<FocusGroup>()) }
+    var withPartner by remember { mutableStateOf(true) }
+    val chosen = groups.flatMap { it.muscles }
+    val partners = partnersOf(chosen)
+    val suggestion = remember(progress, both, variant, groups, withPartner) {
+        vm.planSuggestion(progress, both, variant, chosen, withPartner)
+    }
     val loading = hasHistory && progress.isEmpty()
 
     AlertDialog(
@@ -64,6 +74,26 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                         FilterChip(selected = both, onClick = { both = true; variant = 0 }, label = { Text("Both of us") })
                     }
                 }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = groups.isEmpty(), onClick = { groups = emptyList(); variant = 0 }, label = { Text("Auto") })
+                    FocusGroup.entries.forEach { g ->
+                        FilterChip(
+                            selected = g in groups,
+                            onClick = {
+                                groups = if (g in groups) groups - g else (groups + g).takeLast(2)
+                                variant = 0
+                            },
+                            label = { Text(g.label) },
+                        )
+                    }
+                }
+                if (partners.isNotEmpty()) {
+                    FilterChip(
+                        selected = withPartner,
+                        onClick = { withPartner = !withPartner; variant = 0 },
+                        label = { Text("With ${planName(partners)}") },
+                    )
+                }
                 when {
                     loading -> Text("Looking at your workouts…")
                     suggestion == null -> Text(
@@ -71,12 +101,21 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     else -> {
-                        Text(
+                        suggestion.justTrained.forEach { (m, days) ->
+                            Text(
+                                "You trained ${m.label} " + when (days) { 0 -> "today"; 1 -> "1 day ago"; else -> "$days days ago" } + ".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        // The 8-week breakdown is how Auto picks; with your own pick only those muscles' lines show.
+                        if (groups.isEmpty()) Text(
                             "Least trained in the last ${suggestion.days / 7} weeks " +
                                 "(${suggestion.workouts} workout${if (suggestion.workouts == 1) "" else "s"}):",
                             style = MaterialTheme.typography.bodyMedium,
-                        )
-                        suggestion.loads.forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent) }
+                        ) else Text("Last ${suggestion.days / 7} weeks:", style = MaterialTheme.typography.bodyMedium)
+                        suggestion.loads.filter { groups.isEmpty() || it.muscle in suggestion.focus }
+                            .forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent) }
                         if (suggestion.rested.isNotEmpty()) {
                             Text(
                                 "Resting ${planName(suggestion.rested)}: trained in the last 2 workouts.",

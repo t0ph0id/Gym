@@ -207,4 +207,44 @@ class PlanSuggestTest {
         assertEquals(Target.Quads, targetOf("Belt squat", own))
         assertEquals(Target.Glutes, targetOf("Bum press", own))
     }
+
+    @Test
+    fun chosenMuscleGetsFourExercisesPlusItsPartner() {
+        val s = suggestPlan(history, listOf("chris"), now, chosen = listOf(Muscle.Chest), makeId = ::id)!!
+        assertEquals(listOf(Muscle.Chest, Muscle.Triceps), s.focus)
+        assertEquals("Chest & Triceps", s.plan.name)
+        val muscles = s.plan.exercises.map { targetOf(it.name)!!.region }
+        assertEquals(List(4) { Muscle.Chest } + List(2) { Muscle.Triceps }, muscles)
+        // The chest press you already do comes first.
+        assertEquals("Chest press machine", s.plan.exercises.first().name)
+        assertEquals(4, s.plan.exercises.take(4).map { it.name }.distinct().size)
+        // Chest was trained yesterday, in the last workout.
+        assertEquals(mapOf(Muscle.Chest to 1), s.justTrained)
+        assertTrue(s.rested.isEmpty())
+    }
+
+    @Test
+    fun partnerCanBeLeftOutAndArmsIsBothArmMuscles() {
+        val solo = suggestPlan(history, listOf("chris"), now, chosen = listOf(Muscle.Back), withPartner = false, makeId = ::id)!!
+        assertEquals(listOf(Muscle.Back), solo.focus)
+        assertEquals(4, solo.plan.exercises.size)
+        // Spread over lats, upper and lower back.
+        assertEquals(3, solo.targets.values.distinct().size)
+        assertTrue(solo.justTrained.isEmpty())
+
+        val arms = suggestPlan(history, listOf("chris"), now, chosen = FocusGroup.Arms.muscles, makeId = ::id)!!
+        assertEquals(listOf(Muscle.Triceps, Muscle.Biceps), arms.focus)
+        assertEquals(6, arms.plan.exercises.size)
+
+        // Two picks: 3 each, then both partners with 2 each.
+        val two = suggestPlan(history, listOf("chris"), now, chosen = listOf(Muscle.Back, Muscle.Legs), makeId = ::id)!!
+        assertEquals(listOf(Muscle.Legs, Muscle.Back, Muscle.Glutes, Muscle.Biceps), two.focus)
+        assertEquals(10, two.plan.exercises.size)
+
+        // Legs were just trained (squat, leg press): the pick still covers every part, untrained ones first.
+        val legs = suggestPlan(history, listOf("chris"), now, chosen = listOf(Muscle.Legs), withPartner = false, makeId = ::id)!!
+        assertEquals(mapOf(Muscle.Legs to 2), legs.justTrained)
+        assertEquals(4, legs.targets.values.distinct().size)
+        assertEquals(Target.Quads, legs.targets[legs.plan.exercises.last().id])
+    }
 }

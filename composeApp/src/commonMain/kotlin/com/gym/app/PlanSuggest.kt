@@ -61,7 +61,37 @@ data class PlanSuggestion(
     val recent: Set<Target> = emptySet(),
     /** What each plan exercise (by its id) is for. */
     val targets: Map<String, Target> = emptyMap(),
+    /** Muscles you picked with a part trained in the last [RECENT_WORKOUTS] workouts: days since. */
+    val justTrained: Map<Muscle, Int> = emptyMap(),
 )
+
+/** Muscle groups you can build a suggestion around; Arms is biceps and triceps together. */
+enum class FocusGroup(val label: String, val muscles: List<Muscle>) {
+    Chest("Chest", listOf(Muscle.Chest)),
+    Back("Back", listOf(Muscle.Back)),
+    Legs("Legs", listOf(Muscle.Legs)),
+    Glutes("Glutes", listOf(Muscle.Glutes)),
+    Shoulders("Shoulders", listOf(Muscle.Shoulders)),
+    Arms("Arms", listOf(Muscle.Biceps, Muscle.Triceps)),
+    Core("Core", listOf(Muscle.Core)),
+}
+
+/** The muscle usually trained alongside a main one: chest with triceps, back with biceps, … */
+fun partnerOf(muscle: Muscle): Muscle? = when (muscle) {
+    Muscle.Chest, Muscle.Shoulders -> Muscle.Triceps
+    Muscle.Back -> Muscle.Biceps
+    Muscle.Legs -> Muscle.Glutes
+    Muscle.Glutes -> Muscle.Legs
+    else -> null
+}
+
+/** Partner muscles for [main] that aren't already in it. */
+fun partnersOf(main: Collection<Muscle>): List<Muscle> =
+    main.mapNotNull { partnerOf(it) }.filter { it !in main }.distinct().sortedBy { PLANNED_MUSCLES.indexOf(it) }
+
+/** Exercises per main muscle when you pick the focus: 4 for one, 3 each for two or more. */
+const val MAIN_EXERCISES = 4
+const val PARTNER_EXERCISES = 2
 
 /** Muscles from this many latest workouts get a rest... */
 const val RECENT_WORKOUTS = 2
@@ -157,6 +187,8 @@ fun muscleLoads(points: List<ProgressPoint>, members: List<String>, from: Long, 
  * [focusCount] least-trained muscles get [perMuscle] exercises each, spread over the muscle's least
  * trained targets. Exercises you've done before come first (most recent first), then catalogue ones
  * using the equipment you use most. [variant] rotates to other exercises ("Other exercises").
+ * With [chosen] muscles, the plan is built around those instead ([MAIN_EXERCISES] each), plus
+ * [PARTNER_EXERCISES] for each partner muscle ([partnerOf]) when [withPartner].
  * Null when there's no history yet.
  */
 fun suggestPlan(
@@ -172,6 +204,8 @@ fun suggestPlan(
     warmUp: Circuit = Circuit(),
     mobility: Circuit = Circuit(),
     variant: Int = 0,
+    chosen: Collection<Muscle> = emptyList(),
+    withPartner: Boolean = true,
     makeId: () -> String = ::newId,
 ): PlanSuggestion? {
     val mine = points.filter { it.uid in members }
@@ -181,9 +215,17 @@ fun suggestPlan(
     val loads = muscleLoads(points, members, from, ownMuscles)
     // Skip what was just trained; if that leaves too few, top up with the least trained of those.
     val recent = recentTargets(points, members, now, ownMuscles)
+    // Picked muscles first (main, then partners); otherwise the least trained that aren't resting.
+    val main = chosen.distinct().sortedBy { PLANNED_MUSCLES.indexOf(it) }
+    val partners = if (withPartner) partnersOf(main) else emptyList()
     val (rest, fresh) = loads.partition { resting(it.muscle, recent) }
-    val focus = (fresh + rest).take(focusCount).map { it.muscle }
-    val rested = rest.map { it.muscle }.filter { it !in focus }
+    val focus = if (main.isNotEmpty()) main + partners else (fresh + rest).take(focusCount).map { it.muscle }
+    val rested = if (main.isNotEmpty()) emptyList() else rest.map { it.muscle }.filter { it !in focus }
+    fun countFor(m: Muscle) = when {
+        main.isEmpty() -> perMuscle
+        m in main -> if (main.size == 1) MAIN_EXERCISES else MAIN_EXERCISES - 1
+        else -> PARTNER_EXERCISES
+    }
 
     // When each exercise was last done, and how often each kind of equipment is used.
     val lastDone = mine.groupBy { it.exerciseKey }.mapValues { (_, p) -> p.maxOf { it.at } }
@@ -195,33 +237,38 @@ fun suggestPlan(
             .thenByDescending { equipmentUse[it.equipment] ?: 0 },
     )
 
-    val chosen = focus.sortedBy { PLANNED_MUSCLES.indexOf(it) }.flatMap { m ->
+    val order = if (main.isNotEmpty()) focus else focus.sortedBy { PLANNED_MUSCLES.indexOf(it) }
+    val picked = order.flatMap { m ->
         // The muscle's least trained targets, leaving out the ones just trained while others are left.
+        // A muscle you picked keeps them, after the others, so the plan still covers all of it.
         val targets = loads.first { it.muscle == m }.targets.map { it.target }
-            .let { all -> all.filter { it !in recent }.ifEmpty { all } }
+            .let { all -> if (m in main) all.sortedBy { it in recent } else all.filter { it !in recent }.ifEmpty { all } }
             .map { it to candidates(it) }.filter { it.second.isNotEmpty() }
         if (targets.isEmpty()) return@flatMap emptyList()
         // Spread the exercises over the targets, least trained first.
-        val counts = IntArray(targets.size).also { c -> repeat(perMuscle) { c[it % targets.size]++ } }
+        val counts = IntArray(targets.size).also { c -> repeat(countFor(m)) { c[it % targets.size]++ } }
         targets.indices.filter { counts[it] > 0 }.flatMap { i ->
             val (t, list) = targets[i]
             val start = (variant * counts[i]) % list.size
             (list.drop(start) + list.take(start)).take(counts[i]).map { it to t }
         }
     }
-    if (chosen.isEmpty()) return null
+    if (picked.isEmpty()) return null
 
-    val exercises = chosen.map { (ex, t) -> PlanExercise(id = makeId(), name = ex.name, sets = sets, reps = reps) to t }
+    val exercises = picked.map { (ex, t) -> PlanExercise(id = makeId(), name = ex.name, sets = sets, reps = reps) to t }
     val plan = Plan(
         id = makeId(),
-        name = planName(focus.sortedBy { PLANNED_MUSCLES.indexOf(it) }),
+        name = planName(order),
         exercises = exercises.map { it.first },
         updatedAt = now,
         warmUp = warmUp.copy(health = emptyMap()),
         mobility = mobility.copy(health = emptyMap()),
     )
     val workouts = mine.filter { it.at >= from }.map { it.workoutId }.distinct().size
-    return PlanSuggestion(plan, focus, loads, days, workouts, rested, recent, exercises.associate { it.first.id to it.second })
+    val justTrained = main.filter { m -> Target.of(m).any { it in recent } }.mapNotNull { m ->
+        loads.first { it.muscle == m }.lastAt?.let { m to ((now - it) / 86_400_000L).toInt() }
+    }.toMap()
+    return PlanSuggestion(plan, focus, loads, days, workouts, rested, recent, exercises.associate { it.first.id to it.second }, justTrained)
 }
 
 /** "Back, Biceps & Glutes" */

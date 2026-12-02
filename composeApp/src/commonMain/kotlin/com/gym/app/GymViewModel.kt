@@ -241,8 +241,15 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     /**
      * A plan for the muscles trained least in the last 8 weeks, by me or by both of us ([both]).
      * Warm-up and cool-down come from the latest workout that had one. Null without any history.
+     * [chosen]: build it around these muscles instead, with their partner muscles when [withPartner].
      */
-    fun planSuggestion(points: List<ProgressPoint>, both: Boolean, variant: Int): PlanSuggestion? {
+    fun planSuggestion(
+        points: List<ProgressPoint>,
+        both: Boolean,
+        variant: Int,
+        chosen: Collection<Muscle> = emptyList(),
+        withPartner: Boolean = true,
+    ): PlanSuggestion? {
         val who = if (both) members() else listOf(uid)
         val past = workouts.value.filter { it.finishedAt != null && who.all { m -> it.includes(m) } }
         return suggestPlan(
@@ -255,6 +262,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             warmUp = past.firstOrNull { !it.warmUp.isEmpty }?.warmUp ?: Circuit(),
             mobility = past.firstOrNull { !it.mobility.isEmpty }?.mobility ?: Circuit(),
             variant = variant,
+            chosen = chosen,
+            withPartner = withPartner,
         )
     }
 
