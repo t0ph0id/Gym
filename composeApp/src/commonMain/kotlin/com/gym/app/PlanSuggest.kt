@@ -1,5 +1,7 @@
 package com.gym.app
 
+import kotlinx.datetime.TimeZone
+
 /*
  * "Suggest a plan": a plan built around the muscles you've trained least lately. Plain rules, no
  * AI: count each person's finished sets per muscle over the last few weeks (from ProgressPoints),
@@ -206,6 +208,7 @@ fun suggestPlan(
     variant: Int = 0,
     chosen: Collection<Muscle> = emptyList(),
     withPartner: Boolean = true,
+    tz: TimeZone = TimeZone.currentSystemDefault(),
     makeId: () -> String = ::newId,
 ): PlanSuggestion? {
     val mine = points.filter { it.uid in members }
@@ -266,7 +269,8 @@ fun suggestPlan(
     )
     val workouts = mine.filter { it.at >= from }.map { it.workoutId }.distinct().size
     val justTrained = main.filter { m -> Target.of(m).any { it in recent } }.mapNotNull { m ->
-        loads.first { it.muscle == m }.lastAt?.let { m to ((now - it) / 86_400_000L).toInt() }
+        // Calendar days, so last night's workout is "1 day ago" this morning.
+        loads.first { it.muscle == m }.lastAt?.let { m to (localDate(now, tz).toEpochDays() - localDate(it, tz).toEpochDays()).toInt() }
     }.toMap()
     return PlanSuggestion(plan, focus, loads, days, workouts, rested, recent, exercises.associate { it.first.id to it.second }, justTrained)
 }

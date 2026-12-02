@@ -220,6 +220,12 @@ class PlanSuggestTest {
         assertEquals(4, s.plan.exercises.take(4).map { it.name }.distinct().size)
         // Chest was trained yesterday, in the last workout.
         assertEquals(mapOf(Muscle.Chest to 1), s.justTrained)
+        // Calendar days: 20:10 last night is "1 day ago" at 11:00 the next morning, not "today".
+        val tz = kotlinx.datetime.TimeZone.UTC
+        val morning = 1_795_000_000_000L - 1_795_000_000_000L % day + 11 * 3_600_000L
+        val lastNight = morning - 15 * 3_600_000L + 10 * 60_000L
+        val evening = suggestPlan(listOf(point("chris", "Pec deck", 3, 0).copy(at = lastNight)), listOf("chris"), morning, chosen = listOf(Muscle.Chest), tz = tz, makeId = ::id)!!
+        assertEquals(mapOf(Muscle.Chest to 1), evening.justTrained)
         assertTrue(s.rested.isEmpty())
     }
 
