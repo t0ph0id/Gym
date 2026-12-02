@@ -126,6 +126,7 @@ object Catalog {
             ex("Reverse pec deck", Equipment.Machine, "Reverse_Machine_Flyes")
             ex("Smith shoulder press", Equipment.Smith, "Smith_Machine_Overhead_Shoulder_Press")
             ex("Smith upright row", Equipment.Smith, "Smith_Machine_Upright_Row")
+            ex("Cable upright row", Equipment.Cable, "Upright_Cable_Row")
             ex("Smith shrug", Equipment.Smith)
             ex("Smith behind-the-back shrug", Equipment.Smith, "Smith_Machine_Behind_the_Back_Shrug")
         }
@@ -168,14 +169,18 @@ object Catalog {
             ex("Seated leg curl", Equipment.Machine, "Seated_Leg_Curl")
             ex("Standing calf raise", Equipment.Machine, "Standing_Calf_Raises")
             ex("Seated calf raise", Equipment.Machine, "Seated_Calf_Raise")
+            ex("Calf leg press", Equipment.Machine, "Calf_Press_On_The_Leg_Press_Machine")
             ex("Smith squat", Equipment.Smith, "Smith_Machine_Squat")
             ex("Smith split squat", Equipment.Smith, "Smith_Single-Leg_Split_Squat")
             ex("Smith reverse lunge", Equipment.Smith)
             ex("Smith stiff-legged deadlift", Equipment.Smith, "Smith_Machine_Stiff-Legged_Deadlift")
+            ex("Smith Romanian deadlift", Equipment.Smith, "Smith_Machine_Stiff-Legged_Deadlift")
             ex("Smith calf raise", Equipment.Smith, "Smith_Machine_Calf_Raise")
         }
         group(Muscle.Glutes) {
             ex("Hip thrust", Equipment.Barbell, "Barbell_Hip_Thrust")
+            // Pictured with a barbell: the same movement as the machine.
+            ex("Hip thrust machine", Equipment.Machine, "Barbell_Hip_Thrust")
             ex("Sumo deadlift", Equipment.Barbell, "Sumo_Deadlift")
             ex("Good morning", Equipment.Barbell, "Good_Morning")
             ex("Kettlebell swing", Equipment.Kettlebell, "One-Arm_Kettlebell_Swings")
