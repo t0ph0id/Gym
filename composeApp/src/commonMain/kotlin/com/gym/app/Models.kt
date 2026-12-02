@@ -321,9 +321,27 @@ fun linkedSetup(key: String, links: Map<String, String>): String = groupOf(key, 
 private fun groupOf(key: String, links: Map<String, String>): String? =
     links[key] ?: key.split("@").takeIf { it.size > 2 }?.let { links[it[0] + "@" + it[1]] }
 
-/** Progress points with linked setups merged, so charts, trends and bests treat them as one machine. */
-fun List<ProgressPoint>.withLinks(links: Map<String, String>): List<ProgressPoint> =
-    if (links.isEmpty()) this else map { p -> linkedSetup(p.setupKey, links).let { if (it == p.setupKey) p else p.copy(setupKey = it) } }
+/** Equipment that's the same at every gym: a 20 kg dumbbell is 20 kg anywhere. */
+val FREE_WEIGHTS = setOf(Equipment.Barbell, Equipment.Dumbbell, Equipment.Kettlebell, Equipment.Bodyweight)
+
+/** Whether an exercise uses free weights (catalogue first, then your own exercises' equipment). */
+fun isFreeWeight(name: String, own: Map<String, Equipment> = emptyMap()): Boolean =
+    (Catalog.find(name)?.equipment ?: own[exerciseKey(name)]) in FREE_WEIGHTS
+
+/** A setup key's exercise version: name + isometric + grip, without the gym and brand. */
+fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
+
+/** Where a free-weight exercise's sessions at every gym meet. */
+private const val ANY_GYM = "@any"
+
+/**
+ * Progress points with linked setups merged, so charts, trends and bests treat them as one machine.
+ * Free-weight exercises ([freeWeight]) are merged across all gyms automatically.
+ */
+fun List<ProgressPoint>.withLinks(links: Map<String, String>, freeWeight: (String) -> Boolean = { false }): List<ProgressPoint> = map { p ->
+    val key = if (freeWeight(p.exercise)) versionOf(p.setupKey) + ANY_GYM else linkedSetup(p.setupKey, links)
+    if (key == p.setupKey) p else p.copy(setupKey = key)
+}
 
 /**
  * [links] with [old] (a group being edited) replaced by [keys] as one machine; fewer than two keys

@@ -65,4 +65,36 @@ class MachineLinksTest {
         assertTrue(linked.finish(atWiedikon, sets, now = 300).prs.isEmpty())
         assertEquals(listOf("Hip adduction machine"), WeightMemory(mapOf(chris to memory), "oerlikon").finish(atWiedikon, sets, now = 300).prs[chris])
     }
+
+    @Test
+    fun freeWeightsAreSharedAcrossGymsAutomatically() {
+        val press = WorkoutExercise("d", "Seated dumbbell press", 3, 10)
+        val home = "seated dumbbell press@home"
+        val evo = "seated dumbbell press@oerlikon"
+        assertTrue(isFreeWeight("Seated dumbbell press"))
+        assertTrue(!isFreeWeight("Smith incline bench press"))
+        // A third gym: last time's 16 kg from Oerlikon (the latest), and 15 kg isn't a new best.
+        val memory = WeightMemory(mapOf(chris to LastWeights(
+            weights = mapOf(home to 14.0, evo to 16.0),
+            last = mapOf(home to Performance(listOf(SetRecord(14.0, 10)), at = 100), evo to Performance(listOf(SetRecord(16.0, 10)), at = 200)),
+            best = mapOf(home to 14.0, evo to 16.0),
+        )), "home")
+        val third = Workout(id = "w", gymId = "altstetten", exercises = listOf(press), startedAt = 300)
+        assertEquals(16.0, memory.weight(chris, third, press))
+        assertEquals(200, memory.lastTime(chris, third, press)?.at)
+        val sets = (0..2).map { WorkoutSet(id = "s$it", exerciseId = "d", uid = chris, order = it, weight = 15.0, reps = 10, done = true) }
+        assertTrue(memory.finish(third, sets, now = 300).prs.isEmpty())
+        // Machines still aren't: the Smith press at a new gym starts fresh.
+        val smith = WorkoutExercise("s", "Smith incline bench press", 3, 10)
+        val smithMemory = WeightMemory(mapOf(chris to LastWeights(weights = mapOf("smith incline bench press@home" to 40.0))), "home")
+        assertEquals(null, smithMemory.weight(chris, third.copy(exercises = listOf(smith)), smith))
+
+        // Progress: both gyms' sessions are one setup, so the second one has a trend.
+        fun point(key: String, gym: String, at: Long, w: Double) = ProgressPoint(
+            id = "$gym$at", workoutId = "w$at", uid = chris, exercise = "Seated dumbbell press", exerciseKey = "seated dumbbell press",
+            setupKey = key, gymId = gym, at = at, topWeight = w, topReps = 10, sets = 3,
+        )
+        val points = listOf(point(home, "home", 1, 14.0), point(evo, "oerlikon", 2, 16.0)).withLinks(emptyMap()) { isFreeWeight(it) }
+        assertEquals(Trend(TrendKind.Up, "↑ 2 kg"), progressRows(points, listOf(chris)).single().people.getValue(chris).trend)
+    }
 }

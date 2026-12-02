@@ -137,8 +137,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     private val machineNotes: StateFlow<Map<String, Map<String, String>>> = ctx.perPair(emptyMap()) { repo.machineNotes(it) }
 
     /** Remembered weights, "Last time" and machine notes; the UI collects it so it updates live. */
-    val memory: StateFlow<WeightMemory> = combine(lastWeights, partnership, machineNotes) { lw, pair, notes ->
-        WeightMemory(lw, pair?.homeGymId ?: HOME_GYM_ID, notes, pair?.machineLinks.orEmpty())
+    val memory: StateFlow<WeightMemory> = combine(lastWeights, partnership, machineNotes, ownExercises.list) { lw, pair, notes, own ->
+        WeightMemory(lw, pair?.homeGymId ?: HOME_GYM_ID, notes, pair?.machineLinks.orEmpty(), freeWeightCheck(own))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WeightMemory(emptyMap(), HOME_GYM_ID))
 
     /** Saves [member]'s machine note for this exercise/gym/brand; blank text removes it. */
@@ -570,7 +570,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     /** Remembered weights read from Firestore just now (not the live copy, which may lag). */
     private suspend fun freshMemory(pid: String) =
-        WeightMemory(repo.getLastWeights(pid), partnership.value?.homeGymId ?: HOME_GYM_ID, links = machineLinks())
+        WeightMemory(repo.getLastWeights(pid), partnership.value?.homeGymId ?: HOME_GYM_ID, links = machineLinks(), freeWeight = freeWeightCheck(ownExercises.list.value))
 
     /** All progress records for the pair (oldest first), for the Progress tab and charts. */
     // Only listened to while the Progress tab or a chart is on screen (it grows with every workout).
@@ -578,9 +578,17 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         ctx.perPair(emptyList(), SharingStarted.WhileSubscribed(5_000)) { repo.progress(it) }
 
     /** [progress] with the same machine at different gyms merged (for the Progress tab and charts). */
-    val linkedProgress: StateFlow<List<ProgressPoint>> = combine(progress, partnership) { points, pair ->
-        points.withLinks(pair?.machineLinks.orEmpty())
+    val linkedProgress: StateFlow<List<ProgressPoint>> = combine(progress, partnership, ownExercises.list) { points, pair, own ->
+        points.withLinks(pair?.machineLinks.orEmpty(), freeWeightCheck(own))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Free weights are shared across gyms (catalogue equipment, or your own exercise's). */
+    private fun freeWeightCheck(own: List<CustomExercise>): (String) -> Boolean {
+        val equipment = own.associate { exerciseKey(it.name) to it.toCatalog().equipment }
+        return { isFreeWeight(it, equipment) }
+    }
+
+    fun isFreeWeight(name: String): Boolean = freeWeightCheck(ownExercises.list.value)(name)
 
     fun machineLinks(): Map<String, String> = partnership.value?.machineLinks.orEmpty()
 

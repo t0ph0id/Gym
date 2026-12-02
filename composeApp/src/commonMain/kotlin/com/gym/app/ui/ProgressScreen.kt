@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
 import com.gym.app.sameMachine
+import com.gym.app.versionOf
 import com.gym.app.topText
 import com.gym.app.ProgressPoint
 import com.gym.app.Workout
@@ -104,7 +105,8 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
         points.groupBy { it.setupKey }.entries.sortedByDescending { e -> e.value.maxOf { it.at } }.map { it.key }
     }
     val allGyms = remember(points) {
-        points.groupBy { versionOf(it.setupKey) }.filterValues { p -> p.map { it.gymId }.distinct().size > 1 }.keys.map { ALL_GYMS + it }
+        // Not for free weights, whose one setup already covers every gym.
+        points.groupBy { versionOf(it.setupKey) }.filterValues { p -> p.map { it.setupKey }.distinct().size > 1 && p.map { it.gymId }.distinct().size > 1 }.keys.map { ALL_GYMS + it }
     }
     var setup by remember(setups) { mutableStateOf(setups.firstOrNull()) }
     val shown = setup.let { s ->
@@ -133,7 +135,8 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
     val links = vm.machineLinks()
     val rawSetups = remember(raw, exerciseKey) { raw.filter { it.exerciseKey == exerciseKey }.groupBy { it.setupKey } }
     val gymList by vm.gyms.list.collectAsState()
-    val linkOptions = setup?.takeUnless { it.startsWith(ALL_GYMS) }?.let { s ->
+    // Free weights are the same everywhere: already merged, nothing to link.
+    val linkOptions = setup?.takeUnless { it.startsWith(ALL_GYMS) || vm.isFreeWeight(name) }?.let { s ->
         val used = rawSetups.filterKeys { versionOf(it) == versionOf(s) }
             .map { (key, p) -> key to listOfNotNull(vm.gymName(p.first().gymId), p.first().brand).joinToString(" · ") }
         // Other gyms, ahead of the first time there: the same brand, so it matches once it's done.
@@ -453,6 +456,3 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
 
 /** Marks the "All gyms" choice among setup keys (which never start with it). */
 private const val ALL_GYMS = "*"
-
-/** A setup key's exercise version: name + isometric + grip, without the gym and brand. */
-private fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
