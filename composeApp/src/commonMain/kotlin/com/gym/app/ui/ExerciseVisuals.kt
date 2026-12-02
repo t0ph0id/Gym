@@ -120,6 +120,11 @@ fun ExerciseThumbnail(
 /** Both position photos plus step-by-step instructions. */
 @Composable
 fun ExerciseDetailDialog(exercise: CatalogExercise, onDismiss: () -> Unit) {
+    // A photo tapped to see it full screen (index into the photos).
+    var viewing by remember { mutableStateOf<Int?>(null) }
+    viewing?.let { i ->
+        PhotoViewer(exercise.imageUrls, listOf("Start", "Finish"), i, exercise.name, onDismiss = { viewing = null })
+    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -141,7 +146,8 @@ fun ExerciseDetailDialog(exercise: CatalogExercise, onDismiss: () -> Unit) {
                                     contentDescription = "${exercise.name}, ${if (i == 0) "start" else "end"} position",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-                                        .clip(RoundedCornerShape(12.dp)).background(Color.White),
+                                        .clip(RoundedCornerShape(12.dp)).background(Color.White)
+                                        .clickable(onClickLabel = "Enlarge") { viewing = i },
                                 )
                                 Text(
                                     if (i == 0) "Start" else "Finish",
@@ -206,13 +212,16 @@ private fun CustomPhotoEditor(customId: String) {
             }
         }
     }
+    var viewing by remember { mutableStateOf(false) }
+    if (viewing && photo != null) PhotoViewer(listOf(photo), emptyList(), description = "Photo", onDismiss = { viewing = false })
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (photo != null) {
             AsyncImage(
                 model = photo,
                 contentDescription = "Photo",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightAtMost(max = 320.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().heightAtMost(max = 320.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Enlarge") { viewing = true },
             )
         } else {
             Text(

@@ -316,7 +316,9 @@ internal fun CollapsedExerciseCard(
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (hasThumbnail(catalogEntry)) {
-                ExerciseThumbnail(catalogEntry, 32.dp)
+                var details by remember { mutableStateOf(false) }
+                if (details && catalogEntry != null) ExerciseDetailDialog(catalogEntry, onDismiss = { details = false })
+                ExerciseThumbnail(catalogEntry, 32.dp, onClick = { details = true })
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -358,7 +360,9 @@ internal fun FinishedExerciseCard(
     Card(onClick = onEdit, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.fillMaxWidth().padding(12.dp)) {
             if (hasThumbnail(catalogEntry)) {
-                ExerciseThumbnail(catalogEntry, 36.dp)
+                var details by remember { mutableStateOf(false) }
+                if (details && catalogEntry != null) ExerciseDetailDialog(catalogEntry, onDismiss = { details = false })
+                ExerciseThumbnail(catalogEntry, 36.dp, onClick = { details = true })
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
