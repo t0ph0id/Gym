@@ -138,7 +138,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     /** Remembered weights, "Last time" and machine notes; the UI collects it so it updates live. */
     val memory: StateFlow<WeightMemory> = combine(lastWeights, partnership, machineNotes) { lw, pair, notes ->
-        WeightMemory(lw, pair?.homeGymId ?: HOME_GYM_ID, notes)
+        WeightMemory(lw, pair?.homeGymId ?: HOME_GYM_ID, notes, pair?.machineLinks.orEmpty())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WeightMemory(emptyMap(), HOME_GYM_ID))
 
     /** Saves [member]'s machine note for this exercise/gym/brand; blank text removes it. */
@@ -570,12 +570,27 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     /** Remembered weights read from Firestore just now (not the live copy, which may lag). */
     private suspend fun freshMemory(pid: String) =
-        WeightMemory(repo.getLastWeights(pid), partnership.value?.homeGymId ?: HOME_GYM_ID)
+        WeightMemory(repo.getLastWeights(pid), partnership.value?.homeGymId ?: HOME_GYM_ID, links = machineLinks())
 
     /** All progress records for the pair (oldest first), for the Progress tab and charts. */
     // Only listened to while the Progress tab or a chart is on screen (it grows with every workout).
     val progress: StateFlow<List<ProgressPoint>> =
         ctx.perPair(emptyList(), SharingStarted.WhileSubscribed(5_000)) { repo.progress(it) }
+
+    /** [progress] with the same machine at different gyms merged (for the Progress tab and charts). */
+    val linkedProgress: StateFlow<List<ProgressPoint>> = combine(progress, partnership) { points, pair ->
+        points.withLinks(pair?.machineLinks.orEmpty())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun machineLinks(): Map<String, String> = partnership.value?.machineLinks.orEmpty()
+
+    /** Marks [keys] (setups of one exercise) as the same machine, replacing the group [old]; fewer than two unlinks. */
+    fun linkMachines(old: Collection<String>, keys: Collection<String>) {
+        val pid = currentPid
+        val links = relinkMachines(machineLinks(), old, keys)
+        task { repo.setMachineLinks(pid, links) }
+        message.value = if (keys.size >= 2) "Linked as the same machine" else "Unlinked"
+    }
 
     /** Throws a running workout away without remembering anything from it; Undo brings it back. */
     fun discardWorkout(workout: Workout, sets: List<WorkoutSet>) {

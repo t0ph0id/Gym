@@ -246,6 +246,9 @@ class GymRepository {
         }
     }
 
+    /** The whole map at once: its keys hold characters a field path can't. */
+    suspend fun setMachineLinks(pid: String, links: Map<String, String>) = pairRef(pid).updateFields { "machineLinks" to links }
+
     // Just this field, so a simultaneous rename or join isn't overwritten.
     suspend fun setHomeGym(pid: String, gymId: String) = pairRef(pid).updateFields { "homeGymId" to gymId }
 

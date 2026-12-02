@@ -11,6 +11,8 @@ class WeightMemory(
     private val byMember: Map<String, LastWeights>,
     private val homeGymId: String,
     private val notesByMember: Map<String, Map<String, String>> = emptyMap(),
+    /** The same machine at more than one gym, see [Partnership.machineLinks]. */
+    private val links: Map<String, String> = emptyMap(),
 ) {
     /** [member]'s remembered weights as loaded (null if not loaded or never saved). */
     fun lastWeightsOf(member: String): LastWeights? = byMember[member]
@@ -20,7 +22,7 @@ class WeightMemory(
 
     fun weight(member: String, name: String, gymId: String, brand: String?, isometric: Boolean, grip: String? = null): Double? {
         val weights = byMember[member]?.weights ?: return null
-        for (key in weightKeys(name, gymId, brand, isometric, grip)) weights[key]?.let { return it }
+        freshest(member, weightKeys(name, gymId, brand, isometric, grip)) { it in weights }?.let { return weights[it] }
         // Weights saved before gyms existed were all at the home gym (and never isometric or with a grip).
         return if (gymId == homeGymId && !isometric && gripKey(grip) == null) weights[exerciseKey(name)] else null
     }
@@ -31,8 +33,19 @@ class WeightMemory(
     /** What [member] did last time for this exercise in the same setup, if anything. */
     fun lastTime(member: String, workout: Workout, ex: WorkoutExercise): Performance? {
         val last = byMember[member]?.last ?: return null
-        for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)) last[key]?.let { return it }
-        return null
+        return freshest(member, weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)) { it in last }?.let { last[it] }
+    }
+
+    /**
+     * Of [keys] (most specific first) and the same machine at other gyms, the one [has] data for
+     * that was used last: here unless the linked machine was used more recently.
+     */
+    private fun freshest(member: String, keys: List<String>, has: (String) -> Boolean): String? {
+        val own = keys.firstOrNull(has)
+        val linked = (sameMachine(keys.first(), links) - keys.first()).filter(has)
+        if (linked.isEmpty()) return own
+        val last = byMember[member]?.last.orEmpty()
+        return (listOfNotNull(own) + linked).maxByOrNull { last[it]?.at ?: -1L }
     }
 
     /**
@@ -144,7 +157,9 @@ class WeightMemory(
                     sets = counted.size,
                 )
                 val topWeight = top?.weight ?: continue
-                val previous = byMember[member]?.best?.get(setupKey)
+                // The same machine at another gym counts too.
+                val best = byMember[member]?.best.orEmpty()
+                val previous = sameMachine(setupKey, links).mapNotNull { best[it] }.maxOrNull()
                 if (previous != null && topWeight > previous) prs.getOrPut(member) { mutableListOf() } += ex.name
                 if (previous == null || topWeight > previous) newBests[setupKey] = topWeight
             }

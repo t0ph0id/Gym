@@ -46,6 +46,11 @@ data class Partnership(
     /** Sets × reps given to an exercise when it's added to a plan or workout (shared by the pair). */
     val defaultSets: Int = 3,
     val defaultReps: Int = 10,
+    /**
+     * The same machine at more than one gym: setup key (as in [weightKeys]) → its group (the group's
+     * first key). Linked setups share progress, personal bests and last weights.
+     */
+    val machineLinks: Map<String, String> = emptyMap(),
 )
 
 /** A gym you train at, and the machine brands it has (weights differ between brands). */
@@ -298,6 +303,44 @@ fun weightKeys(name: String, gymId: String, brand: String?, isometric: Boolean =
     // Isometric versions and other grips use different loads, so they're remembered apart.
     val key = exerciseKey(name) + (if (isometric) "~iso" else "") + (gripKey(grip)?.let { "~$it" } ?: "")
     return listOfNotNull(brand?.let { "$key@$gymId@${it.trim().lowercase()}" }, "$key@$gymId")
+}
+
+/** Setup keys of the same machine as [key] (itself included), from [Partnership.machineLinks]. */
+fun sameMachine(key: String, links: Map<String, String>): Set<String> {
+    val group = groupOf(key, links) ?: return setOf(key)
+    return links.filterValues { it == group }.keys + key
+}
+
+/** The key progress uses for a setup: its group's when it's linked, else its own. */
+fun linkedSetup(key: String, links: Map<String, String>): String = groupOf(key, links) ?: key
+
+/**
+ * A setup's link group. A link made without a brand ("exercise@gym") also covers that gym's branded
+ * setups, so picking the brand later still matches.
+ */
+private fun groupOf(key: String, links: Map<String, String>): String? =
+    links[key] ?: key.split("@").takeIf { it.size > 2 }?.let { links[it[0] + "@" + it[1]] }
+
+/** Progress points with linked setups merged, so charts, trends and bests treat them as one machine. */
+fun List<ProgressPoint>.withLinks(links: Map<String, String>): List<ProgressPoint> =
+    if (links.isEmpty()) this else map { p -> linkedSetup(p.setupKey, links).let { if (it == p.setupKey) p else p.copy(setupKey = it) } }
+
+/**
+ * [links] with [old] (a group being edited) replaced by [keys] as one machine; fewer than two keys
+ * just unlinks. Groups left with a single setup are dropped.
+ */
+fun relinkMachines(links: Map<String, String>, old: Collection<String>, keys: Collection<String>): Map<String, String> {
+    val touched = old.toSet() + keys
+    val rest = links.filterKeys { it !in touched }
+    val kept = rest.filterValues { g -> rest.values.count { it == g } > 1 }
+    // A group's id is one of its keys; renumber any group whose id was taken out.
+    val renamed = kept.entries.groupBy { it.value }.flatMap { (g, e) ->
+        val ids = e.map { it.key }
+        val id = if (g in ids) g else ids.min()
+        ids.map { it to id }
+    }.toMap()
+    val group = keys.distinct()
+    return if (group.size < 2) renamed else renamed + group.associateWith { group.min() }
 }
 
 /** [grip] normalised for keys ("wide grip"), or null when it isn't set. */

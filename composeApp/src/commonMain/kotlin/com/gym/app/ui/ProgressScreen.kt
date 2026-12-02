@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
+import com.gym.app.sameMachine
 import com.gym.app.topText
 import com.gym.app.ProgressPoint
 import com.gym.app.Workout
@@ -91,25 +92,62 @@ private fun ProgressPoint.topLabel(): String = topText
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
-    val all by vm.progress.collectAsState()
+    val all by vm.linkedProgress.collectAsState()
+    val raw by vm.progress.collectAsState()
     val points = remember(all, exerciseKey) { all.filter { it.exerciseKey == exerciseKey } }
     val members = vm.members()
     val name = points.lastOrNull()?.exercise ?: "Progress"
 
-    // Setups seen for this exercise, most recently used first.
+    // Setups seen for this exercise (the same machine at several gyms counts as one), most recently
+    // used first; then "All gyms" for each version (grip, isometric) done at more than one gym.
     val setups = remember(points) {
         points.groupBy { it.setupKey }.entries.sortedByDescending { e -> e.value.maxOf { it.at } }.map { it.key }
     }
+    val allGyms = remember(points) {
+        points.groupBy { versionOf(it.setupKey) }.filterValues { p -> p.map { it.gymId }.distinct().size > 1 }.keys.map { ALL_GYMS + it }
+    }
     var setup by remember(setups) { mutableStateOf(setups.firstOrNull()) }
-    val shown = points.filter { it.setupKey == setup }
+    val shown = setup.let { s ->
+        if (s != null && s.startsWith(ALL_GYMS)) points.filter { versionOf(it.setupKey) == s.removePrefix(ALL_GYMS) }
+        else points.filter { it.setupKey == s }
+    }
     var metric by rememberSaveable { mutableStateOf(Metric.TopSet) }
     var range by rememberSaveable { mutableStateOf(ChartRange.All) }
     var selected by remember(setup, metric, range) { mutableStateOf<ProgressPoint?>(null) }
     val now = remember { nowMillis() }
 
     fun setupLabel(key: String): String {
-        val p = points.first { it.setupKey == key }
-        return listOfNotNull(p.grip, vm.gymName(p.gymId), p.brand, "Isometric".takeIf { p.isometric }).joinToString(" · ")
+        if (key.startsWith(ALL_GYMS)) {
+            val p = points.first { versionOf(it.setupKey) == key.removePrefix(ALL_GYMS) }
+            return listOfNotNull(p.grip, "All gyms", "Isometric".takeIf { p.isometric }).joinToString(" · ")
+        }
+        val here = points.filter { it.setupKey == key }
+        val p = here.first()
+        val gyms = here.map { vm.gymName(it.gymId) }.distinct().joinToString(" + ")
+        val brands = here.mapNotNull { it.brand }.distinct().joinToString(" + ").ifEmpty { null }
+        return listOfNotNull(p.grip, gyms, brands, "Isometric".takeIf { p.isometric }).joinToString(" · ")
+    }
+
+    // "Same machine": the raw setups of this version at other gyms, to link with the shown one.
+    var linking by remember { mutableStateOf(false) }
+    val links = vm.machineLinks()
+    val rawSetups = remember(raw, exerciseKey) { raw.filter { it.exerciseKey == exerciseKey }.groupBy { it.setupKey } }
+    val gymList by vm.gyms.list.collectAsState()
+    val linkOptions = setup?.takeUnless { it.startsWith(ALL_GYMS) }?.let { s ->
+        val used = rawSetups.filterKeys { versionOf(it) == versionOf(s) }
+            .map { (key, p) -> key to listOfNotNull(vm.gymName(p.first().gymId), p.first().brand).joinToString(" · ") }
+        // Other gyms, ahead of the first time there: the same brand, so it matches once it's done.
+        val brand = points.firstOrNull { it.setupKey == s }?.brand
+        val usedGyms = rawSetups.filterKeys { versionOf(it) == versionOf(s) }.values.flatten().map { it.gymId }.toSet()
+        val ahead = gymList.filter { it.id !in usedGyms }.map { g ->
+            "${versionOf(s)}@${g.id}" + (brand?.let { "@" + it.trim().lowercase() } ?: "") to
+                listOfNotNull(g.name, brand).joinToString(" · ") + " (not done there yet)"
+        }
+        (used.sortedBy { it.second } + ahead).takeIf { it.size > 1 }
+    }
+    if (linking && setup != null && linkOptions != null) {
+        val current = sameMachine(setup!!, links).filter { k -> linkOptions.any { it.first == k } }.toSet()
+        SameMachineDialog(name, linkOptions, current, onSave = { vm.linkMachines(current, it) }, onDismiss = { linking = false })
     }
 
     Scaffold(
@@ -128,7 +166,7 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
             if (setups.size > 1) {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(setups) { key ->
+                        items(allGyms + setups) { key ->
                             FilterChip(setup == key, onClick = { setup = key }, label = { Text(setupLabel(key)) })
                         }
                     }
@@ -136,6 +174,14 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
             } else if (setup != null) {
                 item {
                     Text(setupLabel(setup!!), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (linkOptions != null) {
+                item {
+                    val count = sameMachine(setup!!, links).size
+                    TextButton(onClick = { linking = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(if (count > 1) "Same machine at $count gyms · Edit" else "Same machine at another gym?")
+                    }
                 }
             }
             item {
@@ -211,7 +257,9 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
             items(sessions.map { it.value }, key = { it.first().workoutId }) { session ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(formatDateTime(session.first().at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        // Several gyms (all gyms, or the same machine at more than one): say which.
+                        val gymNote = if (shown.map { it.gymId }.distinct().size > 1) " · " + vm.gymName(session.first().gymId) else ""
+                        Text(formatDateTime(session.first().at) + gymNote, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         members.forEach { m ->
                             session.firstOrNull { it.uid == m }?.let { p ->
                                 Text(
@@ -402,3 +450,9 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
     }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
+
+/** Marks the "All gyms" choice among setup keys (which never start with it). */
+private const val ALL_GYMS = "*"
+
+/** A setup key's exercise version: name + isometric + grip, without the gym and brand. */
+private fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
