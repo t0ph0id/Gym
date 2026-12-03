@@ -2,6 +2,7 @@
 
 A training app for two partners who work out together. You build training plans, start a workout,
 and both log weights and reps, your own or each other's. Everything syncs live between the two phones.
+You can also train on your own ("Just me") while staying paired.
 
 - **Stack:** Kotlin 2.4 Multiplatform + Compose Multiplatform 1.12, Android Gradle Plugin 9.
   - `composeApp`: the shared library with all the UI and logic (`src/commonMain`), so the iPhone
@@ -17,6 +18,8 @@ and both log weights and reps, your own or each other's. Everything syncs live b
     come from Swift Package Manager; an Xcode build phase builds the Kotlin `ComposeApp` framework.
 - **Sync:** Firebase Firestore through the [GitLive Firebase Kotlin SDK](https://github.com/GitLiveApp/firebase-kotlin-sdk).
   It updates live and works offline. Changes made with no signal upload when you're back online.
+- **Watch data:** read-only Health Connect on Android (e.g. a Fitbit through the Health app) and Apple
+  Health on iPhone, for cardio minutes, calories and heart rate.
 - **Accounts:** Sign in with Google (Android's Credential Manager, or the GoogleSignIn SDK on iPhone) and Firebase Auth. Your pair
   and history follow your Google account to a new phone. The two of you pair up with a
   6-character code.
@@ -27,8 +30,11 @@ and both log weights and reps, your own or each other's. Everything syncs live b
 2. Partner A taps **Start a new pair**, and the app shows a code.
 3. Partner B enters that code (or taps **Share** to send it) and taps **Join my partner**.
 4. Either of you creates plans, such as "Push day" with exercises and target sets × reps.
-5. **Start workout** creates the sets for both of you. Weights are pre-filled from last time.
-   Each exercise card has a column per person, and either phone can edit either column.
+5. **Start workout** asks who's training. **Both of us** creates the sets for both of you; **Just me**
+   creates only yours, and your partner can join later (Join on their home screen, or add them from the
+   workout menu). Weights are pre-filled from last time. Each exercise card has a column per person,
+   and either phone can edit either column. A partner's finished Just me workouts stay out of your
+   history.
 6. **Finish** saves it to History and remembers each person's working weights. Next time, each
    column shows a **"Last: 80×10 · 85×8"** line for that exercise, gym and machine.
 7. The **⋮** menu on a workout can rename or discard it. The **⋮** on an exercise moves it up or
@@ -36,7 +42,9 @@ and both log weights and reps, your own or each other's. Everything syncs live b
    straight away with an **Undo** in the snackbar. Once every set of an exercise is ticked, it
    shrinks to one line (tap it to open it again) and the next exercise scrolls into view. The screen
    stays on during a workout. The keyboard's **Next** key steps through kg, then reps, then the next set
-   in your own column.
+   in your own column. Ticking a set with no weight or reps asks first: **Use 8 kg like set 1** fills
+   it from the nearest set and ticks it, or **Add it myself**, or **Tick anyway** (weight isn't asked
+   for bodyweight exercises). The top bar shows the time so far and how many exercises are done.
 8. **Settings** (home **⋮**) is where you change your name, see your partner or pair code, leave
    the pair, manage gyms, set the rest timer and sign out. Signing out also wipes the workout data
    stored on the phone.
@@ -48,12 +56,16 @@ and both log weights and reps, your own or each other's. Everything syncs live b
     buzzes on time. Allow notifications when asked, the first time a rest starts.
 11. **Repeat:** "Repeat last" on Home, or **⋮ → Repeat this workout** on a past workout, starts a new
     workout with the same exercises, machine brands and types.
-12. **Summary and progress:** a finished workout opens with a summary for each person (sets done,
-    volume, and 🏆 new bests: a top set heavier than ever before on that exact gym, machine and type).
-    The **Progress** tab on Home lists every exercise you've finished. Tap one for a chart of both
-    people over time (one gym, machine and type at a time) and the session history. The chart can
-    show the top set, an estimated 1-rep max (Epley) or volume, over 3 months, 1 year or everything;
-    tap a point for that session's details.
+12. **Summary and progress:** a finished workout opens read-only with a summary for each person
+    (sets done, volume, and 🏆 new bests: a top set heavier than ever before on that setup). **Edit**
+    unlocks it for corrections; charts, bests and remembered weights are recalculated. A quick workout
+    still called "Workout" is named after its main muscle groups when finished ("Back & Biceps").
+    The **Progress** tab on Home lists every exercise variant grouped by muscle, with each person's
+    latest top set and how it changed ("↑ 2.5 kg", "→ same", "new"), a search box, and a This month
+    summary (new bests, what went up, new exercises). Tap one for a chart of both people over time
+    and the session history. The chart can show the top set, an estimated 1-rep max (Epley) or
+    volume, over 3 months, 1 year or everything, per gym or **All gyms**; tap a point for that
+    session's details.
 13. **Plans:** each exercise's **⋮** has Swap, Move up, Move down and Remove. The copy icon on a plan
     card duplicates the plan.
 14. **Default sets × reps** (Settings → New exercises, shared by the pair) is what every exercise starts
@@ -63,26 +75,46 @@ and both log weights and reps, your own or each other's. Everything syncs live b
     about 800 px and stored in Firestore, so they sync without Firebase Storage. The details screen
     also lets you **Edit** your own exercise (a new name carries its plans, history, weights, notes
     and charts over) or **Delete** it.
-16. **History** opens with the last 8 weeks at a glance (a square per day you trained, and each
-    week's count), a search box (workout, exercise or gym name) and a gym filter. Search covers the
+16. **History** opens with the last 8 weeks at a glance (a square per day you trained, each week's
+    Monday date and count, this week highlighted), a search box (workout, exercise or gym name) and a gym filter. Search covers the
     workouts loaded so far; **Show older workouts** at the bottom loads more.
 17. **Where's my partner:** during a workout, a line under the gym shows what your partner is on,
     e.g. "Graciela · Leg press, set 3 · just now", from the set they last changed. Tap it to jump there.
 18. **Appearance** (Settings, per phone): follow the phone, or always light or dark, and optionally
-    Android 12+ wallpaper colours instead of Gym's orange and teal.
-19. **Warm-up and Mobility** (in a plan): two optional lists of moves, done as a circuit with a
+    Android 12+ wallpaper colours instead of Gym's teal (you) and violet (your partner).
+19. **Warm-up and Cool-down** (in a plan, and editable during a workout): two optional lists of moves, done as a circuit with a
     number of rounds (e.g. 4 mat exercises × 3 rounds). They're picked from a warm-up and
     mobility catalogue (cardio, dynamic moves, stretches and foam rolling, all with photos and
     how-to steps) or your own exercises. A workout shows the warm-up above the exercises and
-    mobility after them; tap a move for its how-to. Nothing is logged for them. Past workouts
+    the cool-down after them; tap a move for its how-to. Cardio moves take minutes, which can be
+    filled from a watch session (see Watch data). Nothing else is logged for them. Past workouts
     keep the lists they had, and Repeat copies them. The catalogue is generated by
     `tools/make_mobility.py` from the same free-exercise-db as the main one.
-20. **Recipes** (fourth tab on Home): shared recipe links. On a recipe in Chrome, Instagram or any
-    app, tap **Share → Gym** (or paste a link with **Add a recipe link**). Gym saves it at once and
-    fills in the page's picture, title and site from its link preview. Add a note, tags and a ★;
-    search and filter by tag or favourites; tap a card to open the page. Synced live between you.
+20. **Saved** (fourth tab on Home): shared links, as **Recipes** or **Warm-ups**. In Chrome, Instagram
+    or any app, tap **Share → Gym** (or paste a link), then pick recipe or warm-up, and for a warm-up
+    the muscles it's for. Gym fills in the page's picture, title and site from its link preview. Add a
+    note, tags and a ★; search and filter by tag, muscle or favourites; tap a card to open the page.
+    A workout shows **Saved warm-ups (n)** for the muscles it trains. Synced live between you.
 21. **Screen readers:** every weight, reps and tick box says whose set it is, e.g. "Chris, set 2,
     weight in kilos".
+22. **Suggest a plan** (Suggest tile on Home): counts finished sets per muscle over the last 8 weeks
+    (Just me or Both of us) and builds a plan. **Auto** focuses on the least-trained muscles; or pick
+    up to two main groups (Chest, Back, Legs, Glutes, Shoulders, Arms, Core), which get 4 exercises
+    each over all their parts (quads, hamstrings, lats, rear delts…) plus 2 for the partner muscle
+    (chest or shoulders + triceps, back + biceps, legs ↔ glutes), which can be left out. Muscles
+    trained in the last 2 workouts rest, with a warning ("You trained Chest 1 day ago"). Exercises
+    you already do come first; **Other exercises** rotates them; **Save plan** adds it to Plans.
+23. **Grips and handles:** an exercise can have a grip (Narrow, Wide, V-handle, Rope, or any typed
+    one), set from its setup line or the plan editor. Weights, last time and charts are kept per
+    grip. **Add another grip** in an exercise's menu adds it again with a different grip.
+24. **Next weight:** when every set at last time's top weight hit the target reps, the card offers
+    the next step up (1 kg for light dumbbells, 2.5 kg up to 50 kg, then 5 kg) in one tap.
+25. **Watch data:** watch sessions from Health Connect (Android) or Apple Health (iPhone) are matched
+    to warm-up and cool-down cardio moves by kind and time, filling their minutes, calories and heart
+    rate. Cardio with no matching move is offered as a move to add. A finished workout can take
+    calories and heart rate too. Calories are summed per app so two apps don't count twice.
+26. **Exercise photos:** tap a Start or Finish photo (or your own exercise's photo) to see it full
+    screen; pinch or double-tap to zoom.
 
 ## Fast build for your phones
 
@@ -103,11 +135,13 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 67 unit tests. They cover the weight memory, personal bests, progress records, machine notes, repeating a workout (pre-fill, re-fill on gym, brand or type
-changes, what's remembered at finish, and "Last time"), number parsing, ids and invite codes, and
-the exercise catalogue (no duplicates, every photo has instructions, photo links pinned),
-renaming your own exercises, the chart values, History calendar, search and partner position, and
-reading recipe link previews.
+There are 134 unit tests. They cover the weight memory, personal bests, progress records, machine
+notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
+at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
+weight/reps prompt, plan suggestions (focus, partner muscles, resting), the Progress overview,
+automatic workout names, number parsing, ids and invite codes, the exercise catalogue (no
+duplicates, every photo has instructions, photo links pinned), renaming your own exercises, the
+chart values, History calendar, search and partner position, and reading link previews.
 
 ### Testing the security rules
 
@@ -148,9 +182,16 @@ leg press never pre-fills from a regular leg press.
 - **Per exercise:** tap the small **Machine / gym** line under an exercise name to record the brand
   used, such as gym80, or to mark that one exercise as done at a different gym. Plans can store a
   preferred brand for machine and cable exercises.
-- **Last weights** are remembered per *exercise + gym + brand*, so a gym80 leg press never pre-fills
-  from a Technogym one or from another gym. Changing gym or brand mid-workout swaps the pre-filled
-  weights on sets you haven't ticked off or typed over.
+- **Last weights** are remembered per *exercise + gym + brand* (and grip and type), so a gym80 leg
+  press never pre-fills from a Technogym one or from another gym. Changing gym or brand mid-workout
+  swaps the pre-filled weights on sets you haven't ticked off or typed over.
+- **Free weights** (dumbbell, barbell, kettlebell and bodyweight) count as one setup at every gym:
+  the pre-filled weight, last time, progress and bests come from the latest session anywhere.
+- **The same machine at several gyms:** link identical machines so they share progress, bests and
+  pre-filled weights (the most recently used one wins). Link from the exercise's Progress screen
+  (**Same machine at another gym?**, which also offers gyms where you haven't done it yet) or during a
+  workout from the setup line (**Same machine as**, e.g. "Evo Oerlikon · last 15 kg"); the setup line
+  then says "same as Evo Oerlikon". Links are stored on the pair, so both of you share them.
 
 ## Firebase setup (one time)
 
@@ -208,7 +249,8 @@ Pair them, start a workout, and type on one screen.
 
 ## Exercise catalogue
 
-The built-in exercises are in `Catalog.kt`, which has 112 exercises, including 21 kettlebell moves.
+The built-in exercises are in `Catalog.kt`, which has 132 exercises, including 21 kettlebell and 13
+Smith machine moves. The picker can filter by equipment.
 Photos and how-to steps come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
 which is public domain. Photos load from the jsDelivr CDN, pinned to one dataset commit, and Coil caches
 them on the phone. The how-to text is built into the app by `tools/make_instructions.py`. Re-run that
@@ -218,7 +260,14 @@ script after adding exercises with a new image id:
 python3 tools/make_instructions.py path/to/exercises.json composeApp/src/commonMain/kotlin/com/gym/app/Catalog.kt composeApp/src/commonMain/kotlin/com/gym/app/ExerciseInstructions.kt
 ```
 
-Exercises you create in the app are stored per pair in Firestore and have no photo.
+Exercises you create in the app are stored per pair in Firestore, with an optional photo you take or
+choose. Their muscle part (quads, lats, rear delts…) is worked out from the name.
+
+## Asking Claude about your training
+
+`tools/gym-mcp` is a read-only MCP server that lets Claude look at your workouts, one exercise's
+history and the training balance per muscle group. It signs in with a read-only service-account key
+kept outside the repo. Set-up is in [`tools/gym-mcp/README.md`](tools/gym-mcp/README.md).
 
 ## Data layout
 
