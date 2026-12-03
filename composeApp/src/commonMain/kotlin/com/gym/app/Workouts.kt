@@ -31,3 +31,23 @@ fun repeatOf(
         mobility = source.mobility,
         people = people,
     )
+
+/**
+ * What a set is missing as it's ticked off, with the values to offer from its nearest set before
+ * (else after) that has them. Weight isn't asked for bodyweight exercises, or when another ticked
+ * set of the same exercise has none (done without weight on purpose). Null when nothing's missing.
+ */
+data class MissingSetValues(val weight: Boolean, val reps: Boolean, val useWeight: Double?, val useReps: Int?, val from: WorkoutSet?)
+
+fun missingOnTick(set: WorkoutSet, theirSets: List<WorkoutSet>, bodyweight: Boolean): MissingSetValues? {
+    val others = theirSets.filter { it.id != set.id && it.exerciseId == set.exerciseId && it.uid == set.uid }
+    val noWeightOnPurpose = bodyweight || others.any { it.done && it.weight == null }
+    val weight = set.weight == null && !noWeightOnPurpose
+    val reps = set.reps == null
+    if (!weight && !reps) return null
+    // The closest set before this one with what's missing, else the closest after it.
+    fun usable(s: WorkoutSet) = (!weight || s.weight != null) && (!reps || s.reps != null)
+    val from = others.filter { it.order < set.order && usable(it) }.maxByOrNull { it.order }
+        ?: others.filter { it.order > set.order && usable(it) }.minByOrNull { it.order }
+    return MissingSetValues(weight, reps, from?.weight?.takeIf { weight }, from?.reps?.takeIf { reps }, from)
+}

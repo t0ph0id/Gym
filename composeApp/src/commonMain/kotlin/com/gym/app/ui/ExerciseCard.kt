@@ -1,5 +1,8 @@
 package com.gym.app.ui
 
+import com.gym.app.Equipment
+import com.gym.app.missingOnTick
+import com.gym.app.MissingSetValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -81,6 +84,8 @@ internal fun ExerciseCard(
     var editingNoteFor by remember { mutableStateOf<String?>(null) }
     val active = workout.finishedAt == null
     val catalogEntry = findExercise(exercise.name)
+    // A set being ticked that has no weight or reps: (as it was, as ticked, what's missing).
+    var unfilled by remember { mutableStateOf<Triple<WorkoutSet, WorkoutSet, MissingSetValues>?>(null) }
     var showDetails by remember { mutableStateOf(false) }
     var editingSetup by remember { mutableStateOf(false) }
     var addingGrip by remember { mutableStateOf(false) }
@@ -251,14 +256,33 @@ internal fun ExerciseCard(
                         }
                         // In every column when anyone has sets, so both people's rows stay level.
                         if (sets.isNotEmpty()) SetHeader()
+                        fun save(s: WorkoutSet, updated: WorkoutSet) {
+                            vm.updateSet(workout.id, s, updated)
+                            // U4: ticking a set off starts the rest timer on this phone.
+                            if (active && updated.done && !s.done) vm.rest.start()
+                        }
                         theirs.forEach { s ->
                             key(s.id) {
                                 SetRow(s, vm.nameOf(member), accent) { updated ->
-                                    vm.updateSet(workout.id, s, updated)
-                                    // U4: ticking a set off starts the rest timer on this phone.
-                                    if (active && updated.done && !s.done) vm.rest.start()
+                                    // Ticked without weight or reps: ask first.
+                                    val missing = if (updated.done && !s.done)
+                                        missingOnTick(updated, theirs, catalogEntry?.equipment == Equipment.Bodyweight) else null
+                                    if (missing != null) unfilled = Triple(s, updated, missing) else save(s, updated)
                                 }
                             }
+                        }
+                        unfilled?.takeIf { it.first.uid == member }?.let { (s, updated, missing) ->
+                            MissingSetDialog(
+                                set = updated,
+                                missing = missing,
+                                isometric = exercise.isometric,
+                                onUse = {
+                                    unfilled = null
+                                    save(s, updated.copy(weight = updated.weight ?: missing.useWeight, reps = updated.reps ?: missing.useReps))
+                                },
+                                onTickAnyway = { unfilled = null; save(s, updated) },
+                                onDismiss = { unfilled = null },
+                            )
                         }
                         Row {
                             TextButton(onClick = { vm.addSet(workout, exercise, member, theirs) }) { Text("+ Set", color = accent) }
