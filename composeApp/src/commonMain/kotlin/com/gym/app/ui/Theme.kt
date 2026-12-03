@@ -13,16 +13,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.gym.app.AppPlatform
 
-// "You" is shown in primary (orange), your partner in tertiary (teal), everywhere in the app.
+// "You" is shown in primary (teal), your partner in tertiary (violet), everywhere in the app.
 private val Dark = darkColorScheme(
-    primary = Color(0xFFFF7A45),
-    onPrimary = Color(0xFF2A0E00),
-    primaryContainer = Color(0xFF5A2410),
-    onPrimaryContainer = Color(0xFFFFDBCC),
-    tertiary = Color(0xFF3CC8B4),
-    onTertiary = Color(0xFF00201B),
-    tertiaryContainer = Color(0xFF0E4A42),
-    onTertiaryContainer = Color(0xFFB4F1E6),
+    primary = Color(0xFF3CC8B4),
+    onPrimary = Color(0xFF00201B),
+    primaryContainer = Color(0xFF0E4A42),
+    onPrimaryContainer = Color(0xFFB4F1E6),
+    tertiary = Color(0xFFB39DFF),
+    onTertiary = Color(0xFF1F1147),
+    tertiaryContainer = Color(0xFF3B2C7A),
+    onTertiaryContainer = Color(0xFFE8DDFF),
     background = Color(0xFF111317),
     surface = Color(0xFF111317),
     surfaceContainerLowest = Color(0xFF0C0E11),
@@ -33,14 +33,14 @@ private val Dark = darkColorScheme(
 )
 
 private val Light = lightColorScheme(
-    primary = Color(0xFFC2410C),
+    primary = Color(0xFF0F766E),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDBCC),
-    onPrimaryContainer = Color(0xFF3A1200),
-    tertiary = Color(0xFF0F766E),
+    primaryContainer = Color(0xFFB4F1E6),
+    onPrimaryContainer = Color(0xFF00201B),
+    tertiary = Color(0xFF6D4AD6),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFB4F1E6),
-    onTertiaryContainer = Color(0xFF00201B),
+    tertiaryContainer = Color(0xFFE8DDFF),
+    onTertiaryContainer = Color(0xFF22005D),
 )
 
 enum class ThemeMode(val label: String) { System("Phone setting"), Light("Light"), Dark("Dark") }

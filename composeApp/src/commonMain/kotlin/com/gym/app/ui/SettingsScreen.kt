@@ -179,7 +179,7 @@ fun SettingsScreen(vm: GymViewModel) {
                             Column(Modifier.weight(1f)) {
                                 Text("Colours from your wallpaper", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Instead of Gym's orange (you) and teal (partner).",
+                                    "Instead of Gym's teal (you) and violet (partner).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
