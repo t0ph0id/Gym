@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
@@ -61,7 +63,7 @@ private const val FOLDED_SETTING = "progress_folded"
  * (groups fold away), each with both people's latest top set and how it changed since last time.
  */
 @Composable
-fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onOpen: (String) -> Unit) {
+fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onBalance: () -> Unit, onOpen: (String) -> Unit) {
     if (points.isEmpty()) {
         // With finished workouts, an empty list just means the records are still loading.
         if (hasHistory) EmptyState("Loading…", "Getting your progress.")
@@ -88,6 +90,7 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     val shown = rows.filter { r -> r.matches(query, vm::gymName) && (kind == null || r.changed(kind, who, now)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BalanceCard(onBalance)
         SummaryCard(
             bests = summary.bests, up = summary.up, new = summary.new,
             showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
@@ -116,6 +119,22 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
                 platform.saveSetting(FOLDED_SETTING, folded.joinToString(","))
             }
             if (open) inGroup.forEach { row -> ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey) } }
+        }
+    }
+}
+
+/** Opens Muscle balance: the sets per muscle that Suggest a plan works from, as a chart. */
+@Composable
+private fun BalanceCard(onClick: () -> Unit) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.BarChart, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Muscle balance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Sets per muscle and per week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import com.gym.app.FocusGroup
 import com.gym.app.GymViewModel
+import com.gym.app.Screen
 import com.gym.app.partnersOf
 import com.gym.app.MuscleLoad
 import com.gym.app.Target
@@ -120,7 +121,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         suggestion.loads.filter { groups.isEmpty() || it.muscle in suggestion.focus }.forEach {
-                            LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent, it.lowest?.let(vm::nameOf))
+                            LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent, if (it.even) "Both" else it.lowest?.let(vm::nameOf))
                         }
                         if (suggestion.rested.isNotEmpty()) {
                             Text(
@@ -129,6 +130,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        TextButton(onClick = { onDismiss(); vm.navigate(Screen.MuscleBalance(both)) }) { Text("See muscle balance") }
                         HorizontalDivider()
                         Text(suggestion.plan.name, style = MaterialTheme.typography.titleMedium)
                         suggestion.plan.warmUp.takeUnless { it.isEmpty }?.let {

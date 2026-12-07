@@ -36,6 +36,8 @@ sealed interface Screen {
     data object Gyms : Screen
     data object Settings : Screen
     data class Progress(val exerciseKey: String) : Screen
+    /** Progress → Muscle balance; [both] starts on "Both of us". */
+    data class MuscleBalance(val both: Boolean) : Screen
 }
 
 data class Session(

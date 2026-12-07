@@ -40,6 +40,7 @@ import com.gym.app.ui.LocalCustomCatalog
 import com.gym.app.ui.OnboardingScreen
 import com.gym.app.ui.PlanEditorScreen
 import com.gym.app.ui.ProgressScreen
+import com.gym.app.ui.MuscleBalanceScreen
 import com.gym.app.ui.SettingsScreen
 import com.gym.app.ui.SignInScreen
 import com.gym.app.ui.WorkoutScreen
@@ -137,6 +138,7 @@ private fun Root(vm: GymViewModel) {
                         Screen.Gyms -> GymsScreen(vm)
                         Screen.Settings -> SettingsScreen(vm)
                         is Screen.Progress -> ProgressScreen(vm, screen.exerciseKey)
+                        is Screen.MuscleBalance -> MuscleBalanceScreen(vm, screen.both)
                     }
                 }
             }

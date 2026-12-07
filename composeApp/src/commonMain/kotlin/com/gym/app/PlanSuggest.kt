@@ -55,6 +55,8 @@ data class MuscleLoad(
     val lastAt: Long?,
     val targets: List<TargetLoad> = emptyList(),
     val lowest: String? = null,
+    /** Two people with the same number of sets for this muscle (so [lowest] is just the first). */
+    val even: Boolean = false,
 )
 
 data class PlanSuggestion(
@@ -192,9 +194,14 @@ fun muscleLoads(points: List<ProgressPoint>, members: List<String>, from: Long, 
     val lastBy = done.groupBy { it.second }.mapValues { (_, p) -> p.maxOf { it.first.at } }
     return PLANNED_MUSCLES.map { m ->
         val parts = Target.of(m)
-        val lowest = members.minBy { u -> parts.sumOf { setsBy[u to it] ?: 0 } }
+        val totals = members.associateWith { u -> parts.sumOf { setsBy[u to it] ?: 0 } }
+        val lowest = members.minBy { totals.getValue(it) }
         val targets = parts.map { t -> TargetLoad(t, setsBy[lowest to t] ?: 0, lastBy[t]) }.sortedWith(byLeastTrained)
-        MuscleLoad(m, targets.sumOf { it.sets }, targets.mapNotNull { it.lastAt }.maxOrNull(), targets, lowest.takeIf { members.size > 1 })
+        val two = members.size > 1
+        MuscleLoad(
+            m, targets.sumOf { it.sets }, targets.mapNotNull { it.lastAt }.maxOrNull(), targets,
+            lowest.takeIf { two }, even = two && totals.values.distinct().size == 1,
+        )
     }.sortedWith(compareBy<MuscleLoad>({ it.sets }, { it.lastAt ?: Long.MIN_VALUE }, { PLANNED_MUSCLES.indexOf(it.muscle) }))
 }
 

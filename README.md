@@ -104,6 +104,11 @@ You can also train on your own ("Just me") while staying paired.
     (chest or shoulders + triceps, back + biceps, legs ↔ glutes), which can be left out. Muscles
     trained in the last 2 workouts rest, with a warning ("You trained Chest 1 day ago"). Exercises
     you already do come first; **Other exercises** rotates them; **Save plan** adds it to Plans.
+    **See muscle balance** opens the same numbers as a chart.
+27. **Muscle balance** (top of the Progress tab): sets per muscle as bars, least trained first, for
+    Just me or Both of us over 4 weeks, 8 weeks or 3 months, counted the same way as Suggest. For both
+    of you each bar is in the colour of whoever trained that muscle least (grey when it's even);
+    resting muscles are faded. Tap a muscle for its parts and its sets per week for each of you.
 23. **Grips and handles:** an exercise can have a grip (Narrow, Wide, V-handle, Rope, or any typed
     one), set from its setup line or the plan editor. Weights, last time and charts are kept per
     grip. **Add another grip** in an exercise's menu adds it again with a different grip.
@@ -135,10 +140,10 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 134 unit tests. They cover the weight memory, personal bests, progress records, machine
+There are 139 unit tests. They cover the weight memory, personal bests, progress records, machine
 notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
 at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
-weight/reps prompt, plan suggestions (focus, partner muscles, resting), the Progress overview,
+weight/reps prompt, plan suggestions (focus, partner muscles, resting), muscle balance, the Progress overview,
 automatic workout names, number parsing, ids and invite codes, the exercise catalogue (no
 duplicates, every photo has instructions, photo links pinned), renaming your own exercises, the
 chart values, History calendar, search and partner position, and reading link previews.
