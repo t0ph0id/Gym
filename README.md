@@ -54,7 +54,7 @@ You can also train on your own ("Just me") while staying paired.
     phone buzzes when it reaches zero. The length is set in Settings and can be switched off. With the
     app in the background or the phone locked, a countdown notification shows and the phone still
     buzzes on time. Allow notifications when asked, the first time a rest starts.
-11. **Repeat:** "Repeat last" on Home, or **⋮ → Repeat this workout** on a past workout, starts a new
+11. **Repeat:** **⋮ → Repeat this workout** on a past workout (open it from History) starts a new
     workout with the same exercises, machine brands and types.
 12. **Summary and progress:** a finished workout opens read-only with a summary for each person
     (sets done, volume, and 🏆 new bests: a top set heavier than ever before on that setup). **Edit**

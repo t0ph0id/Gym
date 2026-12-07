@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -100,7 +99,6 @@ fun HomeScreen(vm: GymViewModel) {
     val gyms by vm.gyms.list.collectAsState()
     val starter = rememberWorkoutStarter(vm)
     fun start(plan: Plan?) = starter.start(plan)
-    fun repeat(w: Workout) = starter.repeat(w)
 
     // Only a workout I'm in blocks starting another; my partner's "Just me" one can be joined instead.
     val active = vm.myActive(workouts)
@@ -176,16 +174,8 @@ fun HomeScreen(vm: GymViewModel) {
                 }
                 // Ways to start, side by side so the plans show without scrolling.
                 item(key = "actions") {
-                    val last = history.firstOrNull { it.exercises.isNotEmpty() }
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionTile(Icons.Default.Bolt, "Quick start", "No plan", enabled = active == null, modifier = Modifier.weight(1f)) { start(null) }
-                        if (last != null) {
-                            ActionTile(
-                                Icons.Default.Replay, "Repeat last",
-                                "${last.name} · ${formatDateTime(last.startedAt).substringBefore(",")}",
-                                enabled = active == null, modifier = Modifier.weight(1f),
-                            ) { repeat(last) }
-                        }
                         ActionTile(Icons.Default.Lightbulb, "Suggest", "A plan for today", modifier = Modifier.weight(1f)) { suggesting = true }
                     }
                 }
