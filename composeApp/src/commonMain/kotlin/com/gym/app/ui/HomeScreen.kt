@@ -176,7 +176,7 @@ fun HomeScreen(vm: GymViewModel) {
                 item(key = "actions") {
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionTile(Icons.Default.Bolt, "Quick start", "No plan", enabled = active == null, modifier = Modifier.weight(1f)) { start(null) }
-                        ActionTile(Icons.Default.Lightbulb, "Suggest", "A plan for today", modifier = Modifier.weight(1f)) { suggesting = true }
+                        ActionTile(Icons.Default.Lightbulb, "Suggest", "For today", modifier = Modifier.weight(1f)) { suggesting = true }
                     }
                 }
                 item(key = "plansHeader") {
@@ -510,11 +510,26 @@ private fun ActionTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    // Half the width each: the icon sits in a tinted circle beside the text, so the tile stays low.
     OutlinedCard(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(
+                    if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    CircleShape,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
