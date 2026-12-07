@@ -98,7 +98,7 @@ You can also train on your own ("Just me") while staying paired.
 21. **Screen readers:** every weight, reps and tick box says whose set it is, e.g. "Chris, set 2,
     weight in kilos".
 22. **Suggest a plan** (Suggest tile on Home): counts finished sets per muscle over the last 8 weeks
-    (Just me or Both of us) and builds a plan. **Auto** focuses on the least-trained muscles; or pick
+    (Just me, or Both of us, where each muscle counts whoever of you trained it least) and builds a plan. **Auto** focuses on the least-trained muscles; or pick
     up to two main groups (Chest, Back, Legs, Glutes, Shoulders, Arms, Core), which get 4 exercises
     each over all their parts (quads, hamstrings, lats, rear delts…) plus 2 for the partner muscle
     (chest or shoulders + triceps, back + biceps, legs ↔ glutes), which can be left out. Muscles

@@ -4,8 +4,8 @@ import kotlinx.datetime.TimeZone
 
 /*
  * "Suggest a plan": a plan built around the muscles you've trained least lately. Plain rules, no
- * AI: count each person's finished sets per muscle over the last few weeks (from ProgressPoints),
- * take the least trained muscles, and pick exercises for them, ones you already do first.
+ * AI: count each person's finished sets per muscle over the last few weeks (from ProgressPoints;
+ * for both of you, whoever trained each muscle least), take the least trained muscles, and pick exercises for them, ones you already do first.
  * Muscles from the last couple of workouts are rested, so it doesn't suggest them again straight away.
  *
  * Legs, back and shoulders are split into finer targets (quads, hamstrings, …): a plan for legs goes
@@ -45,8 +45,17 @@ enum class Target(val label: String, val region: Muscle) {
 /** How much a target was trained in the period: finished sets, and when it was last trained (ever). */
 data class TargetLoad(val target: Target, val sets: Int, val lastAt: Long?)
 
-/** How much a muscle was trained in the period, in all and per [targets] (least trained first). */
-data class MuscleLoad(val muscle: Muscle, val sets: Int, val lastAt: Long?, val targets: List<TargetLoad> = emptyList())
+/**
+ * How much a muscle was trained in the period, in all and per [targets] (least trained first).
+ * For two people the numbers are [lowest]'s, whoever of them trained it least; null for one person.
+ */
+data class MuscleLoad(
+    val muscle: Muscle,
+    val sets: Int,
+    val lastAt: Long?,
+    val targets: List<TargetLoad> = emptyList(),
+    val lowest: String? = null,
+)
 
 data class PlanSuggestion(
     val plan: Plan,
@@ -172,15 +181,20 @@ private val byLeastTrained = compareBy<TargetLoad>({ it.sets }, { it.lastAt ?: L
 /**
  * Sets per muscle for [members] since [from], least trained first. Ties go to the muscle trained
  * longest ago (never trained counts as longest), then to [PLANNED_MUSCLES] order.
+ * With two people, each muscle counts the one who trained it least (and their parts), so a gap
+ * either of you has shows up instead of being filled by the other's sets. When it was last trained
+ * is still by either of you.
  */
 fun muscleLoads(points: List<ProgressPoint>, members: List<String>, from: Long, own: Map<String, Muscle> = emptyMap()): List<MuscleLoad> {
-    val byTarget = points.filter { it.uid in members && it.sets > 0 }.groupBy { targetOf(it.exercise, own) }
+    val done = points.filter { it.uid in members && it.sets > 0 }.map { it to targetOf(it.exercise, own) }
+    val setsBy = done.filter { it.first.at >= from }.groupBy { it.first.uid to it.second }
+        .mapValues { (_, p) -> p.sumOf { it.first.sets } }
+    val lastBy = done.groupBy { it.second }.mapValues { (_, p) -> p.maxOf { it.first.at } }
     return PLANNED_MUSCLES.map { m ->
-        val targets = Target.of(m).map { t ->
-            val hits = byTarget[t].orEmpty()
-            TargetLoad(t, hits.filter { it.at >= from }.sumOf { it.sets }, hits.maxOfOrNull { it.at })
-        }.sortedWith(byLeastTrained)
-        MuscleLoad(m, targets.sumOf { it.sets }, targets.mapNotNull { it.lastAt }.maxOrNull(), targets)
+        val parts = Target.of(m)
+        val lowest = members.minBy { u -> parts.sumOf { setsBy[u to it] ?: 0 } }
+        val targets = parts.map { t -> TargetLoad(t, setsBy[lowest to t] ?: 0, lastBy[t]) }.sortedWith(byLeastTrained)
+        MuscleLoad(m, targets.sumOf { it.sets }, targets.mapNotNull { it.lastAt }.maxOrNull(), targets, lowest.takeIf { members.size > 1 })
     }.sortedWith(compareBy<MuscleLoad>({ it.sets }, { it.lastAt ?: Long.MIN_VALUE }, { PLANNED_MUSCLES.indexOf(it.muscle) }))
 }
 

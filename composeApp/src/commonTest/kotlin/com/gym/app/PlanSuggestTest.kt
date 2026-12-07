@@ -65,11 +65,34 @@ class PlanSuggestTest {
     }
 
     @Test
-    fun bothPartnersCountTogether() {
+    fun bothOfUsCountsWhoeverTrainedEachMuscleLeast() {
         val s = suggestPlan(history, listOf("chris", "tester"), now, makeId = ::id)!!
-        // Back and biceps were trained by Tester, so they're no longer the top gaps. Legs, chest,
-        // shoulders and triceps are resting, so biceps (fewer sets than back) fills the third spot.
-        assertEquals(listOf(Muscle.Glutes, Muscle.Core, Muscle.Biceps), s.focus)
+        // Tester's back sets don't cover Chris, who hasn't done back in 8 weeks. Glutes and core
+        // were never trained by anyone, then back (trained longest ago of the 0-set muscles that
+        // aren't resting).
+        assertEquals(listOf(Muscle.Glutes, Muscle.Core, Muscle.Back), s.focus)
+        val back = s.loads.first { it.muscle == Muscle.Back }
+        assertEquals(0, back.sets)
+        assertEquals("chris", back.lowest)
+        // Legs: Chris did 7 sets, Tester none, so it counts as Tester's 0.
+        val legs = s.loads.first { it.muscle == Muscle.Legs }
+        assertEquals(0, legs.sets)
+        assertEquals("tester", legs.lowest)
+        // One person: no "lowest".
+        assertNull(suggestPlan(history, listOf("chris"), now, makeId = ::id)!!.loads.first().lowest)
+    }
+
+    @Test
+    fun oneHeavyPartnerDoesNotHideTheOthersGap() {
+        // Chris trained chest a lot, Tester never; everything else both did equally.
+        val even = listOf("Leg press", "Lat pulldown", "Hip thrust machine", "Shoulder press machine",
+            "Triceps pushdown", "Dumbbell curl", "Crunch").flatMap { ex ->
+            listOf(point("chris", ex, 6, 20, "e"), point("tester", ex, 6, 20, "e"))
+        }
+        val pts = even + point("chris", "Chest press machine", 20, 15, "c")
+        val s = suggestPlan(pts, listOf("chris", "tester"), now, focusCount = 1, makeId = ::id)!!
+        assertEquals(listOf(Muscle.Chest), s.focus)
+        assertEquals("tester", s.loads.first { it.muscle == Muscle.Chest }.lowest)
     }
 
     @Test

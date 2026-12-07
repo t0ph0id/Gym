@@ -114,8 +114,14 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                                 "(${suggestion.workouts} workout${if (suggestion.workouts == 1) "" else "s"}):",
                             style = MaterialTheme.typography.bodyMedium,
                         ) else Text("Last ${suggestion.days / 7} weeks:", style = MaterialTheme.typography.bodyMedium)
-                        suggestion.loads.filter { groups.isEmpty() || it.muscle in suggestion.focus }
-                            .forEach { LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent) }
+                        if (both) Text(
+                            "Each muscle counts whoever of you trained it least.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        suggestion.loads.filter { groups.isEmpty() || it.muscle in suggestion.focus }.forEach {
+                            LoadRow(it, it.muscle in suggestion.focus, it.muscle in suggestion.rested, suggestion.recent, it.lowest?.let(vm::nameOf))
+                        }
                         if (suggestion.rested.isNotEmpty()) {
                             Text(
                                 "Resting ${planName(suggestion.rested)}: trained in the last 2 workouts.",
@@ -167,7 +173,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
 }
 
 @Composable
-private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: Set<Target>) {
+private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: Set<Target>, who: String? = null) {
     Column(Modifier.fillMaxWidth().alpha(if (resting) 0.6f else 1f)) {
     Row(Modifier.fillMaxWidth()) {
         Text(
@@ -177,7 +183,7 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            (if (resting) "resting · " else "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
+            (if (resting) "resting · " else "") + (who?.let { "$it " } ?: "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
