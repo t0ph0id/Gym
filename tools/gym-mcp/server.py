@@ -15,7 +15,7 @@ import re
 import sys
 import traceback
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -234,12 +234,26 @@ def finished_workouts():
     return ws
 
 
-def workout_summary(wid, w, gym_names):
+def plan_names():
+    return {plid: pl.get("name") for plid, pl in coll("plans")}
+
+
+def started_from(w, plans):
+    """How the workout was started. Repeating a workout keeps its plan; a suggested plan is saved
+    like any other before it's started, so neither can be told apart from a plan here."""
+    plid = w.get("planId")
+    if not plid:
+        return {"started_from": "quick workout"}
+    return {"started_from": "plan", "plan": plans.get(plid, "(deleted since)")}
+
+
+def workout_summary(wid, w, gym_names, plans):
     people = w.get("people") or list(names().keys())
     return {
         "id": wid,
         "date": stamp(w.get("startedAt")),
         "name": w.get("name"),
+        **started_from(w, plans),
         "gym": gym_names.get(w.get("gymId") or "home", w.get("gymId") or "home"),
         "minutes": round((w.get("finishedAt", 0) - w.get("startedAt", 0)) / 60000),
         "people": [name_of(u) for u in people],
@@ -264,6 +278,8 @@ def t_overview(args):
         "gyms": [{"name": g.get("name"), "brands": g.get("brands", [])} for _, g in coll("gyms")],
         "default_sets_reps": f"{p.get('defaultSets', 3)} x {p.get('defaultReps', 10)}",
         "finished_workouts": len(ws),
+        "started_from": dict(Counter(started_from(w, {plid: pl.get("name") for plid, pl in plans})
+                                     .get("plan", "quick workout") for _, w in ws).most_common()),
         "first_workout": stamp(ws[-1][1].get("startedAt")) if ws else None,
         "last_workout": stamp(ws[0][1].get("startedAt")) if ws else None,
         "plans": [
@@ -283,13 +299,13 @@ def t_list_workouts(args):
     uid = person_uid(args.get("person"))
     since, until = parse_day(args.get("since")), parse_day(args.get("until"), end=True)
     limit = int(args.get("limit") or 30)
-    g = gyms()
+    g, plans = gyms(), plan_names()
     out = []
     for wid, w in finished_workouts():
         s = w.get("startedAt", 0)
         if (since and s < since) or (until and s >= until) or (uid and not includes(w, uid)):
             continue
-        out.append(workout_summary(wid, w, g))
+        out.append(workout_summary(wid, w, g, plans))
         if len(out) >= limit:
             break
     return {"count": len(out), "workouts": out}
@@ -304,7 +320,7 @@ def t_get_workout(args):
     if not doc.exists:
         raise UserError(f"No workout {wid!r}.")
     w = doc.to_dict()
-    out = workout_summary(wid, w, gyms())
+    out = workout_summary(wid, w, gyms(), plan_names())
     sets = [s.to_dict() for s in db().collection(f"partnerships/{pid}/workouts/{wid}/sets").stream()]
     by_ex = defaultdict(lambda: defaultdict(list))
     for s in sorted(sets, key=lambda s: s.get("order", 0)):
@@ -422,9 +438,11 @@ def t_training_balance(args):
 
 PERSON = {"type": "string", "description": "A first name, e.g. \"Chris\". Leave out for both people."}
 TOOLS = [
-    ("gym_overview", "People, gyms, plans (with their exercises), custom exercises and how many workouts are logged.",
+    ("gym_overview", "People, gyms, plans (with their exercises), custom exercises, how many workouts are logged "
+     "and how many were started from each plan or as a quick workout.",
      {}, t_overview),
-    ("list_workouts", "Finished workouts, newest first: date, plan name, gym, length, exercises, warm-up/cool-down "
+    ("list_workouts", "Finished workouts, newest first: date, name, how it was started (a plan, or a quick workout "
+     "with no plan; suggested plans count as plans once saved), gym, length, exercises, warm-up/cool-down "
      "cardio minutes, watch calories/heart rate and personal bests. No individual sets (see get_workout).",
      {"since": {"type": "string", "description": "YYYY-MM-DD"}, "until": {"type": "string", "description": "YYYY-MM-DD"},
       "person": PERSON, "limit": {"type": "integer", "description": "Default 30"}}, t_list_workouts),
