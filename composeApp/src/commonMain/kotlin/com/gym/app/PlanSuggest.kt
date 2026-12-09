@@ -9,7 +9,9 @@ import kotlinx.datetime.TimeZone
  * Muscles from the last couple of workouts are rested, so it doesn't suggest them again straight away.
  *
  * Legs, back and shoulders are split into finer targets (quads, hamstrings, …): a plan for legs goes
- * for the least trained of them, and only the targets you just trained rest.
+ * for the least trained of them, and only the targets you just trained rest. A group whose main part
+ * lags far behind (hamstrings next to quads) counts as only as trained as that part, so plenty of
+ * squats and calf raises don't hide the gap.
  */
 
 /** Muscles a suggested plan can focus on (cardio and "Other" are left out). */
@@ -42,6 +44,16 @@ enum class Target(val label: String, val region: Muscle) {
     }
 }
 
+/**
+ * The parts of a group that should stay roughly level; the others (calves, adductors, lower back) get
+ * plenty of work from the main lifts, so falling behind there isn't a gap worth a plan.
+ */
+val MAIN_PARTS: Map<Muscle, List<Target>> = mapOf(
+    Muscle.Legs to listOf(Target.Quads, Target.Hamstrings),
+    Muscle.Back to listOf(Target.Lats, Target.UpperBack),
+    Muscle.Shoulders to listOf(Target.FrontDelts, Target.SideDelts, Target.RearDelts),
+)
+
 /** How much a target was trained in the period: finished sets, and when it was last trained (ever). */
 data class TargetLoad(val target: Target, val sets: Int, val lastAt: Long?)
 
@@ -57,7 +69,20 @@ data class MuscleLoad(
     val lowest: String? = null,
     /** Two people with the same number of sets for this muscle (so [lowest] is just the first). */
     val even: Boolean = false,
-)
+) {
+    /** A main part ([MAIN_PARTS]) with under half the sets of the best trained one, e.g. hamstrings 4 to quads 13. */
+    val lagging: TargetLoad?
+        get() {
+            val main = targets.filter { it.target in MAIN_PARTS[muscle].orEmpty() }
+            if (main.size < 2) return null
+            val best = main.maxOf { it.sets }
+            return main.minWith(byLeastTrained).takeIf { it.sets * 2 < best }
+        }
+
+    /** Sets it counts as when picking what to suggest: with a [lagging] part, as if every main part had only its sets. */
+    val need: Int
+        get() = lagging?.let { minOf(sets, it.sets * MAIN_PARTS.getValue(muscle).size) } ?: sets
+}
 
 data class PlanSuggestion(
     val plan: Plan,
@@ -236,7 +261,11 @@ fun suggestPlan(
     if (mine.isEmpty()) return null
     val ownMuscles = own.associate { exerciseKey(it.name) to it.muscle }
     val from = now - days * 86_400_000L
-    val loads = muscleLoads(points, members, from, ownMuscles)
+    // Least needed first: a group with a lagging main part ranks by that part, not its total; on a
+    // tie, the one with fewer sets in all (a muscle never trained beats one with a part behind).
+    val loads = muscleLoads(points, members, from, ownMuscles).sortedWith(
+        compareBy<MuscleLoad>({ it.need }, { it.sets }, { it.lastAt ?: Long.MIN_VALUE }, { PLANNED_MUSCLES.indexOf(it.muscle) }),
+    )
     // Skip what was just trained; if that leaves too few, top up with the least trained of those.
     val recent = recentTargets(points, members, now, ownMuscles)
     // Picked muscles first (main, then partners); otherwise the least trained that aren't resting.
@@ -265,7 +294,9 @@ fun suggestPlan(
     val picked = order.flatMap { m ->
         // The muscle's least trained targets, leaving out the ones just trained while others are left.
         // A muscle you picked keeps them, after the others, so the plan still covers all of it.
-        val targets = loads.first { it.muscle == m }.targets.map { it.target }
+        // A lagging main part goes first, so the plan works on the gap that put the muscle in it.
+        val load = loads.first { it.muscle == m }
+        val targets = load.targets.map { it.target }.sortedBy { it != load.lagging?.target }
             .let { all -> if (m in main) all.sortedBy { it in recent } else all.filter { it !in recent }.ifEmpty { all } }
             .map { it to candidates(it) }.filter { it.second.isNotEmpty() }
         if (targets.isEmpty()) return@flatMap emptyList()

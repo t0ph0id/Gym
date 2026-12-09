@@ -185,7 +185,8 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            (if (resting) "resting · " else "") + (who?.let { "$it " } ?: "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
+            (if (resting) "resting · " else "") + (load.lagging?.let { "${it.target.label.lowercase()} behind · " } ?: "") +
+                (who?.let { "$it " } ?: "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

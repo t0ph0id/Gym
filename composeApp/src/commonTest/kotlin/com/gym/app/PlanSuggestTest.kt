@@ -276,4 +276,38 @@ class PlanSuggestTest {
         assertEquals(4, legs.targets.values.distinct().size)
         assertEquals(Target.Quads, legs.targets[legs.plan.exercises.last().id])
     }
+
+    // Chris's first two weeks: plenty of leg sets, but hamstrings far behind quads.
+    private val lopsided = listOf(
+        point("chris", "Smith squat", 5, 12), point("chris", "Romanian deadlift", 4, 12),
+        point("chris", "Chest press machine", 13, 11), point("chris", "Triceps pushdown", 8, 11),
+        point("chris", "Lat pulldown", 4, 10), point("chris", "Seated cable row", 12, 10), point("chris", "Dumbbell curl", 12, 10),
+        point("chris", "Leg press", 4, 9), point("chris", "Smith squat", 4, 9), point("chris", "Hip thrust", 3, 9),
+        point("chris", "Hip abduction machine", 4, 9), point("chris", "Hip adduction machine", 4, 9), point("chris", "Seated calf raise", 7, 9),
+        point("chris", "Chest press machine", 12, 7), point("chris", "Triceps pushdown", 8, 7),
+        point("chris", "Seated dumbbell press", 12, 6), point("chris", "Lateral raise", 12, 6), point("chris", "Reverse pec deck", 11, 6),
+        point("chris", "Lat pulldown", 4, 0), point("chris", "Seated cable row", 10, 0), point("chris", "Dumbbell curl", 6, 0),
+    )
+
+    @Test
+    fun aLaggingMainPartPutsItsGroupInThePlan() {
+        val s = suggestPlan(lopsided, listOf("chris"), now, makeId = ::id)!!
+        val legs = s.loads.first { it.muscle == Muscle.Legs }
+        assertEquals(Target.Hamstrings, legs.lagging?.target)
+        assertEquals(8, legs.need) // hamstrings 4, as if quads had 4 too
+        assertTrue(legs.sets > s.loads.first { it.muscle == Muscle.Triceps }.sets) // on totals alone, legs would stay out
+        assertEquals(listOf(Muscle.Core, Muscle.Glutes, Muscle.Legs), s.loads.filter { it.muscle in s.focus }.map { it.muscle })
+        // The legs exercises start with the lagging part.
+        assertEquals(Target.Hamstrings, s.targets[s.plan.exercises.first().id])
+    }
+
+    @Test
+    fun levelPartsOrMinorOnesDontLag() {
+        val even = suggestPlan(lopsided + point("chris", "Lying leg curl", 3, 12), listOf("chris"), now, makeId = ::id)!!
+        assertNull(even.loads.first { it.muscle == Muscle.Legs }.lagging) // hamstrings 7 to quads 13
+        // Lower back is never trained here, but it isn't a main part: back lags on lats (8 to upper back's 22).
+        assertEquals(Target.Lats, even.loads.first { it.muscle == Muscle.Back }.lagging?.target)
+        assertNull(even.loads.first { it.muscle == Muscle.Shoulders }.lagging) // front 12, side 12, rear 11
+        assertTrue(Muscle.Legs !in even.focus)
+    }
 }
