@@ -2,7 +2,7 @@ package com.gym.app
 
 /**
  * A fresh copy of [source] to do again: same name and exercises (with their machine brand and
- * isometric type), new ids, nothing ticked. Brands the chosen gym doesn't have are dropped, and
+ * one side / hold type), new ids, nothing ticked. Brands the chosen gym doesn't have are dropped, and
  * per-exercise "done at another gym" isn't carried over. [people] = who's training this time (empty = both).
  */
 fun repeatOf(

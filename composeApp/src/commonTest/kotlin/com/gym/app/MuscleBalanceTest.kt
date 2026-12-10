@@ -29,13 +29,13 @@ class MuscleBalanceTest {
         val b = muscleBalance(history, listOf("chris", "tester"), now, BalancePeriod.Four, tz = utc)!!
         val legs = b.weeks.getValue(Muscle.Legs)
         assertEquals(listOf(LocalDate(2026, 10, 26), LocalDate(2026, 11, 2), LocalDate(2026, 11, 9), LocalDate(2026, 11, 16)), legs.map { it.monday })
-        assertEquals(listOf(0, 0, 4, 3), legs.map { it.sets.getValue("chris") })
-        assertEquals(listOf(0, 0, 2, 0), legs.map { it.sets.getValue("tester") })
+        assertEquals(listOf(0.0, 0.0, 4.0, 3.0), legs.map { it.sets.getValue("chris") })
+        assertEquals(listOf(0.0, 0.0, 2.0, 0.0), legs.map { it.sets.getValue("tester") })
         assertEquals(3, b.workouts)
         // Both of us: legs count Tester, who did fewer.
         val legLoad = b.loads.first { it.muscle == Muscle.Legs }
         assertEquals("tester", legLoad.lowest)
-        assertEquals(2, legLoad.sets)
+        assertEquals(2.0, legLoad.sets)
         assertEquals(false, legLoad.even)
         // Neither did core: the same for both.
         assertEquals(true, b.loads.first { it.muscle == Muscle.Core }.even)
@@ -45,10 +45,10 @@ class MuscleBalanceTest {
     fun periodSetsTheWindow() {
         val four = muscleBalance(history, listOf("chris"), now, BalancePeriod.Four, tz = utc)!!
         val eight = muscleBalance(history, listOf("chris"), now, BalancePeriod.Eight, tz = utc)!!
-        assertEquals(0, four.loads.first { it.muscle == Muscle.Back }.sets)
-        assertEquals(5, eight.loads.first { it.muscle == Muscle.Back }.sets)
+        assertEquals(0.0, four.loads.first { it.muscle == Muscle.Back }.sets)
+        assertEquals(5.0, eight.loads.first { it.muscle == Muscle.Back }.sets)
         assertEquals(8, eight.weeks.getValue(Muscle.Back).size)
-        assertEquals(5, eight.weeks.getValue(Muscle.Back).sumOf { it.sets.getValue("chris") })
+        assertEquals(5.0, eight.weeks.getValue(Muscle.Back).sumOf { it.sets.getValue("chris") })
         assertEquals(13, muscleBalance(history, listOf("chris"), now, BalancePeriod.Quarter, tz = utc)!!.weeks.getValue(Muscle.Core).size)
     }
 

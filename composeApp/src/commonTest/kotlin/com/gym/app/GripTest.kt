@@ -22,7 +22,7 @@ class GripTest {
         assertEquals(wide, weightKeys("Seated cable row", "home", "gym80", grip = " wide GRIP "))
         assertEquals(none, weightKeys("Seated cable row", "home", "gym80", grip = "  "))
         assertNotEquals(
-            weightKeys("Seated cable row", "home", null, isometric = true, grip = "Wide grip"),
+            weightKeys("Seated cable row", "home", null, oneSide = true, grip = "Wide grip"),
             weightKeys("Seated cable row", "home", null, grip = "Wide grip"),
         )
     }
@@ -65,7 +65,7 @@ class GripTest {
     fun labels() {
         assertEquals("Seated cable row", exerciseLabel("Seated cable row"))
         assertEquals("Seated cable row (wide grip)", exerciseLabel("Seated cable row", grip = "Wide grip"))
-        assertEquals("Lat pulldown (v-handle, isometric)", exerciseLabel("Lat pulldown", isometric = true, grip = "V-handle"))
+        assertEquals("Lat pulldown (v-handle, one side)", exerciseLabel("Lat pulldown", oneSide = true, grip = "V-handle"))
     }
 }
 

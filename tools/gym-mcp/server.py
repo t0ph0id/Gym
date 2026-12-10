@@ -188,6 +188,48 @@ def target_of(exercise, muscle):
     return REGION_DEFAULT.get(muscle, muscle)
 
 
+# Parts an exercise also works besides its main one, each counted as half a set, as in the app's
+# PlanSuggest.kt (alsoWorks): keep in sync. Your own exercises can set theirs (alsoWorks, enum names).
+SECONDARY_SHARE = 0.5
+TARGET_ENUM = {"UpperBack": "Upper back", "LowerBack": "Lower back", "FrontDelts": "Front delts",
+               "SideDelts": "Side delts", "RearDelts": "Rear delts"}
+
+
+def custom_also():
+    out = {}
+    for _, c in coll("exercises"):
+        if c.get("alsoWorks") is not None:
+            out[key(c.get("name"))] = [TARGET_ENUM.get(t, t) for t in c.get("alsoWorks")]
+    return out
+
+
+def also_works(exercise, target, own):
+    k = key(exercise)
+    if k in own:
+        return [t for t in own[k] if t != target]
+    n = (exercise or "").lower()
+    has = lambda *words: any(w in n for w in words)  # noqa: E731
+    if target == "Quads":
+        return ["Glutes"] if has("squat", "leg press", "lunge", "step-up", "split") else []
+    if target == "Hamstrings":
+        return ["Glutes", "Lower back"] if has("romanian", "stiff", "good morning", "deadlift") else []
+    if target == "Glutes":
+        return ["Hamstrings"] if has("thrust", "bridge", "kickback") else []
+    if target == "Lower back":
+        return ["Hamstrings", "Glutes"] if has("deadlift", "rack pull", "extension") else []
+    if target == "Lats":
+        return [] if has("straight-arm", "straight arm", "pullover") else ["Biceps"]
+    if target == "Upper back":
+        return ["Biceps", "Rear delts"] if has("row") else ["Rear delts"] if has("face pull") else []
+    if target == "Chest":
+        return [] if has("fly", "flye", "crossover", "pec deck", "butterfly") else ["Triceps", "Front delts"]
+    if target == "Front delts":
+        return ["Triceps"] if has("press", "push") else []
+    if target == "Triceps":
+        return ["Chest"] if has("close-grip", "close grip", "dip") else []
+    return []
+
+
 def day(ms):
     return datetime.fromtimestamp(ms / 1000, TZ).strftime("%Y-%m-%d") if ms else None
 
@@ -332,8 +374,11 @@ def t_get_workout(args):
         item = {"name": e.get("name"), "target": f"{e.get('targetSets')}x{e.get('targetReps')}"}
         if e.get("brand"):
             item["brand"] = e["brand"]
+        # "isometric" is the app's stored name for one side at a time (one arm or leg).
         if e.get("isometric"):
-            item["isometric"] = True
+            item["one_side"] = True
+        if e.get("hold"):
+            item["hold_seconds"] = True  # a timed hold: the reps are seconds held
         if e.get("grip"):
             item["grip"] = e["grip"]
         if e.get("gymId"):
@@ -364,8 +409,11 @@ def t_exercise_history(args):
                 "person": name_of(p.get("uid")),
                 "exercise": p.get("exercise"),
                 "setup": " · ".join(x for x in [p.get("grip"), g.get(p.get("gymId"), p.get("gymId")), p.get("brand"),
-                                                  "isometric" if p.get("isometric") else None] if x),
-                "top": f"{p['topWeight']:g}x{p.get('topReps')}" if p.get("topWeight") is not None else f"{p.get('topReps')} reps",
+                                                  "one side" if p.get("isometric") else None,
+                                                  "hold" if p.get("hold") else None] if x),
+                "top": (f"{p['topWeight']:g} kg for {p.get('topReps')} s" if p.get("hold") and p.get("topWeight")
+                        else f"{p.get('topReps')} s" if p.get("hold")
+                        else f"{p['topWeight']:g}x{p.get('topReps')}" if p.get("topWeight") is not None else f"{p.get('topReps')} reps"),
                 "sets": p.get("sets"),
                 "volume_kg": round(p.get("volume", 0)),
             }
@@ -374,14 +422,19 @@ def t_exercise_history(args):
     }
 
 
+def num(x):
+    return int(x) if float(x).is_integer() else round(x, 1)
+
+
 def t_training_balance(args):
     days = int(args.get("days") or 56)
     uid = person_uid(args.get("person"))
     now = datetime.now(TZ)
     since = int((now - timedelta(days=days)).timestamp() * 1000)
-    customs = custom_muscles()
+    customs, own_also = custom_muscles(), custom_also()
     all_points = [p for _, p in coll("progress") if not uid or p.get("uid") == uid]
-    stats = {m: {"sets": 0, "sessions": set(), "volume_kg": 0.0, "exercises": defaultdict(int), "targets": defaultdict(int)} for m in MUSCLES}
+    stats = {m: {"sets": 0, "sessions": set(), "volume_kg": 0.0, "exercises": defaultdict(int), "targets": defaultdict(float),
+                 "half": defaultdict(float)} for m in MUSCLES}
     last = {}
     for p in all_points:
         target = target_of(p.get("exercise"), muscle_of(p.get("exercise"), customs))
@@ -396,6 +449,13 @@ def t_training_balance(args):
             s["exercises"][p.get("exercise")] += p.get("sets", 0)
             if target in TARGET_REGION:
                 s["targets"][target] += p.get("sets", 0)
+            # Half a set for each part it also works (not a session or "last trained" for that muscle).
+            for t in also_works(p.get("exercise"), target, own_also):
+                o = stats[TARGET_REGION.get(t, t)]
+                o["sets"] += p.get("sets", 0) * SECONDARY_SHARE
+                o["half"][p.get("exercise")] += p.get("sets", 0) * SECONDARY_SHARE
+                if t in TARGET_REGION:
+                    o["targets"][t] += p.get("sets", 0) * SECONDARY_SHARE
     weeks = max(days / 7, 1)
     muscles = []
     for m in MUSCLES:
@@ -404,13 +464,14 @@ def t_training_balance(args):
             continue
         muscles.append({
             "muscle": MUSCLE_LABEL.get(m, m),
-            "sets": s["sets"],
+            "sets": num(s["sets"]),
             "sets_per_week": round(s["sets"] / weeks, 1),
             "workouts": len(s["sessions"]),
             "last_trained": day(last.get(m)),
             "days_since": (now - datetime.fromtimestamp(last[m] / 1000, TZ)).days if m in last else None,
             "exercises": dict(sorted(s["exercises"].items(), key=lambda x: -x[1])),
-            **({"targets": {t: s["targets"].get(t, 0) for t, r in TARGET_REGION.items() if r == m}}
+            **({"half_sets_from": {e: num(n) for e, n in sorted(s["half"].items(), key=lambda x: -x[1])}} if s["half"] else {}),
+            **({"targets": {t: num(s["targets"].get(t, 0)) for t, r in TARGET_REGION.items() if r == m}}
                if m in REGION_DEFAULT else {}),
         })
     # Cardio minutes and workout count from the workouts themselves.
@@ -431,7 +492,8 @@ def t_training_balance(args):
         "workouts_per_week": round(sessions / weeks, 1),
         "muscles": muscles,
         "cardio_minutes": dict(cardio),
-        "note": "Sets are ticked sets only. Muscle is each exercise's main group (as in the app's Suggest a plan); "
+        "note": "Sets are ticked sets only. Each set counts in full for its exercise's main group and as half a set "
+                "for the parts it also works (half_sets_from), as in the app's Muscle balance and Suggest a plan; "
                 "legs, back and shoulders also list sets per part (targets).",
     }
 
@@ -446,13 +508,13 @@ TOOLS = [
      "cardio minutes, watch calories/heart rate and personal bests. No individual sets (see get_workout).",
      {"since": {"type": "string", "description": "YYYY-MM-DD"}, "until": {"type": "string", "description": "YYYY-MM-DD"},
       "person": PERSON, "limit": {"type": "integer", "description": "Default 30"}}, t_list_workouts),
-    ("get_workout", "One workout in full, with every set (weight x reps) per person.",
+    ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds.",
      {"id": {"type": "string", "description": "Workout id from list_workouts"}}, t_get_workout),
     ("exercise_history", "Progress of one exercise over time: top set, sets and volume per workout, per setup "
      "(gym, machine brand). Name matching is case-insensitive and partial.",
      {"exercise": {"type": "string"}, "person": PERSON, "since": {"type": "string", "description": "YYYY-MM-DD"}},
      t_exercise_history),
-    ("training_balance", "Sets per muscle group over a period (default the last 56 days), with when each muscle was "
+    ("training_balance", "Sets per muscle group over a period (each set counts half for muscles it also works, e.g. rows for biceps) (default the last 56 days), with when each muscle was "
      "last trained, the exercises used, sets per part for legs, back and shoulders (quads, hamstrings, lats, rear delts…), workouts per week and cardio minutes. Use it to spot neglected areas.",
      {"days": {"type": "integer", "description": "Default 56"}, "person": PERSON}, t_training_balance),
 ]

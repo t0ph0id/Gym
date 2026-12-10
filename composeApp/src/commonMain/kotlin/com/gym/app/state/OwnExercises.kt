@@ -1,5 +1,6 @@
 package com.gym.app.state
 
+import com.gym.app.Target
 import com.gym.app.Catalog
 import com.gym.app.MobilityCatalog
 import com.gym.app.CustomExercise
@@ -39,9 +40,10 @@ class OwnExercises internal constructor(private val ctx: VmContext) {
 
     /**
      * Changes one of your exercises. A new name also moves its plans, history, remembered weights,
-     * notes and charts over; returns a message instead if the name is already taken.
+     * notes and charts over; returns a message instead if the name is already taken. [alsoWorks]: the
+     * parts it also works (half a set each); null keeps what's there.
      */
-    fun edit(customId: String, name: String, muscle: Muscle, equipment: Equipment): String? {
+    fun edit(customId: String, name: String, muscle: Muscle, equipment: Equipment, alsoWorks: List<Target>? = null): String? {
         val old = list.value.firstOrNull { it.id == customId } ?: return null
         val clean = name.trim().take(40).replaceFirstChar { it.uppercase() }
         if (clean.isEmpty()) return "Give it a name"
@@ -49,7 +51,7 @@ class OwnExercises internal constructor(private val ctx: VmContext) {
         if (renamed && (Catalog.find(clean) != null || MobilityCatalog.find(clean) != null || list.value.any { exerciseKey(it.name) == exerciseKey(clean) })) {
             return "There's already an exercise called $clean"
         }
-        val updated = old.copy(name = clean, muscle = muscle.name, equipment = equipment.name)
+        val updated = old.copy(name = clean, muscle = muscle.name, equipment = equipment.name, alsoWorks = alsoWorks?.map { it.name } ?: old.alsoWorks)
         if (updated == old) return null
         val pid = ctx.currentPid
         ctx.task {

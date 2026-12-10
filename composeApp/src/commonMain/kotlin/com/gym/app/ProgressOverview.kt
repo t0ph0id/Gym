@@ -3,22 +3,22 @@ package com.gym.app
 import kotlinx.datetime.TimeZone
 
 /*
- * The Progress tab's overview: one row per exercise variant (grip and isometric count as their own),
+ * The Progress tab's overview: one row per exercise variant (grip, one side and hold count as their own),
  * each person's latest top set with a trend against their previous session on the same setup,
  * grouped by muscle, plus a summary for this month. Pure logic, unit tested.
  */
 
-/** "20 × 12"; isometric holds as "5 kg · 20 s" (or "20 s" without weight). */
-fun setLabel(weight: Double?, reps: Int?, isometric: Boolean): String = when {
-    isometric && weight != null && weight > 0 -> "${formatWeight(weight)} kg · ${reps ?: 0} s"
-    isometric -> "${reps ?: 0} s"
+/** "20 × 12"; holds as "5 kg · 20 s" (or "20 s" without weight). */
+fun setLabel(weight: Double?, reps: Int?, hold: Boolean): String = when {
+    hold && weight != null && weight > 0 -> "${formatWeight(weight)} kg · ${reps ?: 0} s"
+    hold -> "${reps ?: 0} s"
     weight != null && reps != null -> "${formatWeight(weight)} × $reps"
     weight != null -> "${formatWeight(weight)} kg"
     else -> "${reps ?: 0} reps"
 }
 
 /** This session's top set, worded as in [setLabel]. */
-val ProgressPoint.topText: String get() = setLabel(topWeight, topReps, isometric)
+val ProgressPoint.topText: String get() = setLabel(topWeight, topReps, hold)
 
 /** [NewSetup]: done before, but not on this gym/machine/grip, so there's nothing like-for-like to compare. */
 enum class TrendKind { New, NewSetup, Up, Same, Down }
@@ -30,26 +30,26 @@ private fun plural(n: Int, one: String, many: String) = if (n == 1) "$n $one" el
 
 /**
  * [latest] against [previous] (the session before, same setup). Normal sets: heavier wins, then more
- * reps at the same weight. Isometric holds: longer wins, then heavier.
+ * reps at the same weight. One side holds: longer wins, then heavier.
  */
 fun trend(latest: ProgressPoint, previous: ProgressPoint?): Trend {
     if (previous == null) return Trend(TrendKind.New, "new")
     val dw = (latest.topWeight ?: 0.0) - (previous.topWeight ?: 0.0)
     val dr = (latest.topReps ?: 0) - (previous.topReps ?: 0)
     fun weight() = formatWeight(kotlin.math.abs(dw)) + " kg"
-    fun reps() = if (latest.isometric) "${kotlin.math.abs(dr)} s" else plural(kotlin.math.abs(dr), "rep", "reps")
-    val (first, second) = if (latest.isometric) dr.toDouble() to dw else dw to dr.toDouble()
+    fun reps() = if (latest.hold) "${kotlin.math.abs(dr)} s" else plural(kotlin.math.abs(dr), "rep", "reps")
+    val (first, second) = if (latest.hold) dr.toDouble() to dw else dw to dr.toDouble()
     return when {
-        first > 0 -> Trend(TrendKind.Up, "↑ " + if (latest.isometric) reps() else weight())
-        first < 0 -> Trend(TrendKind.Down, "↓ " + if (latest.isometric) reps() else weight())
-        second > 0 -> Trend(TrendKind.Up, "↑ " + if (latest.isometric) weight() else reps())
-        second < 0 -> Trend(TrendKind.Down, "↓ " + if (latest.isometric) weight() else reps())
+        first > 0 -> Trend(TrendKind.Up, "↑ " + if (latest.hold) reps() else weight())
+        first < 0 -> Trend(TrendKind.Down, "↓ " + if (latest.hold) reps() else weight())
+        second > 0 -> Trend(TrendKind.Up, "↑ " + if (latest.hold) weight() else reps())
+        second < 0 -> Trend(TrendKind.Down, "↓ " + if (latest.hold) weight() else reps())
         else -> Trend(TrendKind.Same, "→ same")
     }
 }
 
-/** The number a personal best is about: hold time for isometric, top weight otherwise. */
-private fun ProgressPoint.bestValue(): Double = if (isometric) (topReps ?: 0).toDouble() else topWeight ?: 0.0
+/** The number a personal best is about: time for a hold, top weight otherwise. */
+private fun ProgressPoint.bestValue(): Double = if (hold) (topReps ?: 0).toDouble() else topWeight ?: 0.0
 
 /** A new best: beats every earlier session on the same setup (the first one doesn't count). */
 fun isPersonalBest(point: ProgressPoint, history: List<ProgressPoint>): Boolean {
@@ -93,17 +93,17 @@ enum class ProgressGroup(val label: String) {
     }
 }
 
-/** One row per exercise variant (name + grip + isometric) that [members] have done, newest first. */
+/** One row per exercise variant (name + grip + one side / hold) that [members] have done, newest first. */
 fun progressRows(points: List<ProgressPoint>, members: List<String>, own: Map<String, Muscle> = emptyMap()): List<ProgressRow> =
     points.filter { it.uid in members }
-        .groupBy { listOf(it.exerciseKey, gripKey(it.grip).orEmpty(), it.isometric.toString()) }
+        .groupBy { listOf(it.exerciseKey, gripKey(it.grip).orEmpty(), it.oneSide.toString(), it.hold.toString()) }
         .map { (_, list) ->
             val sorted = list.sortedBy { it.at }
             val last = sorted.last()
             val target = targetOf(last.exercise, own)
             ProgressRow(
                 exerciseKey = last.exerciseKey,
-                label = exerciseLabel(last.exercise, last.isometric, last.grip),
+                label = exerciseLabel(last.exercise, last.oneSide, last.grip, last.hold),
                 target = target,
                 group = ProgressGroup.of(target?.region ?: muscleOf(last.exercise, own)),
                 lastAt = last.at,

@@ -125,7 +125,8 @@ internal fun ExerciseCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     SetupLine(
-                        isometric = exercise.isometric,
+                        oneSide = exercise.oneSide,
+                        hold = exercise.hold,
                         brand = exercise.brand,
                         otherGym = exercise.gymId?.let { vm.gymName(it) },
                         grip = exercise.grip,
@@ -192,9 +193,9 @@ internal fun ExerciseCard(
                     workoutGymId = workout.gymId ?: vm.homeGymId(),
                     exercise = exercise,
                     onDismiss = { editingSetup = false },
-                    onSave = { gymId, brand, isometric, grip, linkTo, unlink ->
+                    onSave = { gymId, brand, oneSide, hold, grip, linkTo, unlink ->
                         editingSetup = false
-                        vm.changeExerciseSetup(workout, sets, exercise.id, gymId, brand, isometric, grip, linkTo, unlink)
+                        vm.changeExerciseSetup(workout, sets, exercise.id, gymId, brand, oneSide, grip, hold, linkTo, unlink)
                     },
                 )
             }
@@ -275,7 +276,7 @@ internal fun ExerciseCard(
                             MissingSetDialog(
                                 set = updated,
                                 missing = missing,
-                                isometric = exercise.isometric,
+                                hold = exercise.hold,
                                 onUse = {
                                     unfilled = null
                                     save(s, updated.copy(weight = updated.weight ?: missing.useWeight, reps = updated.reps ?: missing.useReps))
@@ -346,7 +347,7 @@ internal fun CollapsedExerciseCard(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(exerciseLabel(exercise.name, exercise.isometric, exercise.grip), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(exerciseLabel(exercise.name, exercise.oneSide, exercise.grip, exercise.hold), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     members.mapNotNull { m ->
                         val theirs = sets.filter { it.uid == m }
@@ -391,7 +392,7 @@ internal fun FinishedExerciseCard(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    exerciseLabel(exercise.name, exercise.isometric, exercise.grip),
+                    exerciseLabel(exercise.name, exercise.oneSide, exercise.grip, exercise.hold),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -409,7 +410,7 @@ internal fun FinishedExerciseCard(
                             append(
                                 if (done.isEmpty()) "no sets"
                                 // No-break spaces keep "40 × 12" together when the line wraps.
-                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.isometric).replace(" ", "\u00A0") },
+                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") },
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,

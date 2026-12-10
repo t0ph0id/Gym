@@ -38,21 +38,22 @@ class PlanSuggestTest {
     @Test
     fun focusesOnTheLeastTrainedMusclesNeverTrainedFirst() {
         val s = suggestPlan(history, listOf("chris"), now, makeId = ::id)!!
-        // Glutes, Biceps and Core were never trained; Back was, but long ago, so it comes after them.
-        assertEquals(listOf(Muscle.Glutes, Muscle.Biceps, Muscle.Core), s.focus)
-        assertEquals(Muscle.Back, s.loads[3].muscle)
-        assertEquals(0, s.loads[3].sets)
-        assertEquals("Glutes, Biceps & Core", s.plan.name)
+        // Biceps and Core were never trained; Back was, but long ago, so it comes after them. Glutes
+        // aren't untouched: squats and leg presses count half a set for them (3.5).
+        assertEquals(listOf(Muscle.Biceps, Muscle.Core, Muscle.Back), s.focus)
+        assertEquals(3.5, s.loads.first { it.muscle == Muscle.Glutes }.sets)
+        assertEquals("Back, Biceps & Core", s.plan.name)
         assertEquals(6, s.plan.exercises.size)
         assertEquals(2, s.workouts)
-        // Ordered big muscles first: glutes, then biceps, then core.
+        // Ordered big muscles first: back, then biceps, then core.
         val muscles = s.plan.exercises.map { targetOf(it.name)!!.region }
-        assertEquals(listOf(Muscle.Glutes, Muscle.Glutes, Muscle.Biceps, Muscle.Biceps, Muscle.Core, Muscle.Core), muscles)
+        assertEquals(listOf(Muscle.Back, Muscle.Back, Muscle.Biceps, Muscle.Biceps, Muscle.Core, Muscle.Core), muscles)
     }
 
     @Test
     fun picksExercisesYouAlreadyDoAndYourUsualEquipment() {
-        val s = suggestPlan(history, listOf("chris"), now, focusCount = 4, makeId = ::id)!!
+        // Wide enough to reach glutes, which squats and leg presses already count half sets for.
+        val s = suggestPlan(history, listOf("chris"), now, focusCount = 7, makeId = ::id)!!
         // Back's two exercises go to two different parts, never trained ones first.
         val back = s.plan.exercises.filter { targetOf(it.name)!!.region == Muscle.Back }.map { targetOf(it.name) }
         assertEquals(listOf(Target.UpperBack, Target.LowerBack), back)
@@ -72,11 +73,11 @@ class PlanSuggestTest {
         // aren't resting).
         assertEquals(listOf(Muscle.Glutes, Muscle.Core, Muscle.Back), s.focus)
         val back = s.loads.first { it.muscle == Muscle.Back }
-        assertEquals(0, back.sets)
+        assertEquals(0.0, back.sets)
         assertEquals("chris", back.lowest)
         // Legs: Chris did 7 sets, Tester none, so it counts as Tester's 0.
         val legs = s.loads.first { it.muscle == Muscle.Legs }
-        assertEquals(0, legs.sets)
+        assertEquals(0.0, legs.sets)
         assertEquals("tester", legs.lowest)
         // One person: no "lowest".
         assertNull(suggestPlan(history, listOf("chris"), now, makeId = ::id)!!.loads.first().lowest)
@@ -117,7 +118,7 @@ class PlanSuggestTest {
         val own = listOf(CatalogExercise("Band pull-apart", Muscle.Back, Equipment.Other, custom = true))
         val pts = history + point("chris", "Band pull-apart", 3, 1)
         val loads = muscleLoads(pts, listOf("chris"), now - 56 * day, own.associate { exerciseKey(it.name) to it.muscle })
-        assertEquals(3, loads.first { it.muscle == Muscle.Back }.sets)
+        assertEquals(3.0, loads.first { it.muscle == Muscle.Back }.sets)
     }
 
     @Test
@@ -197,8 +198,8 @@ class PlanSuggestTest {
     fun legsAreSplitIntoParts() {
         val s = suggestPlan(history + point("chris", "Lying leg curl", 3, 10), listOf("chris"), now, makeId = ::id)!!
         val legs = s.loads.first { it.muscle == Muscle.Legs }
-        assertEquals(10, legs.sets) // squat 4 + leg press 3 + leg curl 3
-        assertEquals(mapOf(Target.Quads to 7, Target.Hamstrings to 3, Target.Calves to 0, Target.Adductors to 0), legs.targets.associate { it.target to it.sets })
+        assertEquals(10.0, legs.sets) // squat 4 + leg press 3 + leg curl 3
+        assertEquals(mapOf(Target.Quads to 7.0, Target.Hamstrings to 3.0, Target.Calves to 0.0, Target.Adductors to 0.0), legs.targets.associate { it.target to it.sets })
         // Least trained first.
         assertEquals(listOf(Target.Calves, Target.Adductors), legs.targets.take(2).map { it.target })
     }
@@ -294,9 +295,10 @@ class PlanSuggestTest {
         val s = suggestPlan(lopsided, listOf("chris"), now, makeId = ::id)!!
         val legs = s.loads.first { it.muscle == Muscle.Legs }
         assertEquals(Target.Hamstrings, legs.lagging?.target)
-        assertEquals(8, legs.need) // hamstrings 4, as if quads had 4 too
-        assertTrue(legs.sets > s.loads.first { it.muscle == Muscle.Triceps }.sets) // on totals alone, legs would stay out
-        assertEquals(listOf(Muscle.Core, Muscle.Glutes, Muscle.Legs), s.loads.filter { it.muscle in s.focus }.map { it.muscle })
+        assertEquals(11.0, legs.need) // hamstrings 4 + half of the 3 hip thrust sets, as if quads had 5.5 too
+        assertTrue(s.loads.sortedBy { it.sets }.take(3).none { it.muscle == Muscle.Legs }) // on totals alone, legs would stay out
+        // Glutes have 15.5 now: half sets from the squats, leg presses and Romanian deadlifts.
+        assertEquals(listOf(Muscle.Core, Muscle.Legs, Muscle.Glutes), s.loads.filter { it.muscle in s.focus }.map { it.muscle })
         // The legs exercises start with the lagging part.
         assertEquals(Target.Hamstrings, s.targets[s.plan.exercises.first().id])
     }
@@ -307,7 +309,28 @@ class PlanSuggestTest {
         assertNull(even.loads.first { it.muscle == Muscle.Legs }.lagging) // hamstrings 7 to quads 13
         // Lower back is never trained here, but it isn't a main part: back lags on lats (8 to upper back's 22).
         assertEquals(Target.Lats, even.loads.first { it.muscle == Muscle.Back }.lagging?.target)
-        assertNull(even.loads.first { it.muscle == Muscle.Shoulders }.lagging) // front 12, side 12, rear 11
+        // Shoulders do lag: chest pressing counts half sets for front delts (12 + 12.5), leaving side delts at 12.
+        assertEquals(Target.SideDelts, even.loads.first { it.muscle == Muscle.Shoulders }.lagging?.target)
         assertTrue(Muscle.Legs !in even.focus)
+    }
+
+    @Test
+    fun setsAlsoCountHalfForMusclesTheyAlsoWork() {
+        assertEquals(listOf(Target.Hamstrings), alsoWorks("Glute kickback machine", Target.Glutes))
+        assertEquals(listOf(Target.Biceps, Target.RearDelts), alsoWorks("Seated cable row", Target.UpperBack))
+        assertEquals(emptyList(), alsoWorks("Pec deck", Target.Chest))
+        assertEquals(emptyList(), alsoWorks("Lying leg curl", Target.Hamstrings))
+        val loads = muscleLoads(listOf(point("chris", "Seated cable row", 4, 1)), listOf("chris"), now - 56 * day)
+        assertEquals(4.0, loads.first { it.muscle == Muscle.Back }.sets)
+        assertEquals(2.0, loads.first { it.muscle == Muscle.Biceps }.sets)
+        assertEquals(2.0, loads.first { it.muscle == Muscle.Shoulders }.targets.first { it.target == Target.RearDelts }.sets)
+        // Your own setting replaces the guess, and an empty one means nothing else.
+        val kick = listOf(point("chris", "Glute kickback machine", 4, 1))
+        val own = mapOf(exerciseKey("Glute kickback machine") to Muscle.Glutes)
+        assertEquals(2.0, muscleLoads(kick, listOf("chris"), now - 56 * day, own).first { it.muscle == Muscle.Legs }.sets)
+        val none = muscleLoads(kick, listOf("chris"), now - 56 * day, own, mapOf(exerciseKey("Glute kickback machine") to emptyList()))
+        assertEquals(0.0, none.first { it.muscle == Muscle.Legs }.sets)
+        // A half set doesn't count as having trained it: last trained stays with the main part.
+        assertNull(loads.first { it.muscle == Muscle.Biceps }.lastAt)
     }
 }

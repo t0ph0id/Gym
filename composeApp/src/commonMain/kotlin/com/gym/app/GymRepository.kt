@@ -461,6 +461,7 @@ internal fun WorkoutExercise.toFirestoreMap(): Map<String, Any?> = mapOf(
     "targetReps" to targetReps,
     "gymId" to gymId,
     "brand" to brand,
-    "isometric" to isometric,
+    "isometric" to oneSide, // the one-side flag's stored name, see WorkoutExercise.oneSide
+    "hold" to hold,
     "grip" to grip,
 )

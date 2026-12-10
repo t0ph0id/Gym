@@ -14,7 +14,7 @@ class WorkoutsTest {
         name = "Push day",
         gymId = "home",
         exercises = listOf(
-            WorkoutExercise("a", "Leg press", 4, 8, gymId = "oerlikon", brand = "gym80", isometric = true),
+            WorkoutExercise("a", "Leg press", 4, 8, gymId = "oerlikon", brand = "gym80", oneSide = true),
             WorkoutExercise("b", "Bench press", 3, 10),
         ),
         startedAt = 1,
@@ -37,7 +37,7 @@ class WorkoutsTest {
         assertEquals(listOf("Leg press", "Bench press"), w.exercises.map { it.name })
         assertTrue(w.exercises.none { it.id == "a" || it.id == "b" })
         assertEquals(4, w.exercises[0].targetSets)
-        assertEquals(true, w.exercises[0].isometric)
+        assertEquals(true, w.exercises[0].oneSide)
         assertEquals("gym80", w.exercises[0].brand)
         assertEquals(99, w.startedAt)
         assertNull(w.finishedAt)

@@ -104,7 +104,12 @@ You can also train on your own ("Just me") while staying paired.
     (chest or shoulders + triceps, back + biceps, legs ↔ glutes), which can be left out. Muscles
     trained in the last 2 workouts rest, with a warning ("You trained Chest 1 day ago"). Exercises
     you already do come first; **Other exercises** rotates them; **Save plan** adds it to Plans.
-    **See muscle balance** opens the same numbers as a chart.
+    **See muscle balance** opens the same numbers as a chart. A group whose main part lags far
+    behind (hamstrings under half of quads) counts as only as trained as that part, and its plan
+    starts there. Each set counts in full for the exercise's main muscle and as **half a set** for
+    the muscles it also works: rows for biceps and rear delts, presses for triceps and front delts,
+    squats for glutes, hip thrusts and kickbacks for hamstrings. For your own exercises, **Edit**
+    shows the guess under **Also works**, where you can change it.
 27. **Muscle balance** (top of the Progress tab): sets per muscle as bars, least trained first, for
     Just me or Both of us over 4 weeks, 8 weeks or 3 months, counted the same way as Suggest. For both
     of you each bar is in the colour of whoever trained that muscle least (grey when it's even);
@@ -171,12 +176,16 @@ curl -o tools/firestore-emulator/cloud-firestore-emulator-v1.23.0.jar https://st
 After changing `firestore.rules`, run the tests, then paste the rules into the Firebase console and
 publish them.
 
-### Isometric exercises
+### One side and holds
 
-Any exercise can be set to **Isometric**: in a plan, use the Type chips; during a workout, use the setup
-line under the exercise name. Isometric sets are still logged as weight × reps. The exercise shows an
-"Isometric" label, and its weights are remembered separately from the normal version, so an isometric
-leg press never pre-fills from a regular leg press.
+Any exercise can be set to **One side** (one arm or leg at a time) or **Hold** (a timed hold, such as a
+plank): in a plan, use the Type chips; during a workout, use the setup line under the exercise name.
+One-side sets are logged and compared like any other (weight × reps). For a hold, the reps are the
+seconds held, and a best is the longest hold. Each type's weights are remembered separately from the
+normal version, so a one-leg leg press never pre-fills from a regular leg press.
+
+One side is stored under the field name `isometric` (and `~iso` in setup keys), the flag's first name,
+which was only ever used to mean one side; keeping it means older data and app versions still match.
 
 ### Gyms and machine brands
 

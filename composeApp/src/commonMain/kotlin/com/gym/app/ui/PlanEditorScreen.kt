@@ -335,7 +335,11 @@ private fun ExerciseEditor(
             }
             // One line: what's set, or the defaults. Tap to change.
             val setup = listOfNotNull(
-                if (ex.isometric) "Isometric" else "Normal",
+                when {
+                    ex.oneSide -> "One side"
+                    ex.hold -> "Hold"
+                    else -> "Normal"
+                },
                 if (showGrip) ex.grip ?: "any grip" else null,
                 if (showBrand) ex.brand ?: "any machine" else null,
             ).joinToString(" · ")
@@ -359,8 +363,9 @@ private fun ExerciseEditor(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilterChip(!ex.isometric, onClick = { onChange(ex.copy(isometric = false)) }, label = { Text("Normal") })
-                    FilterChip(ex.isometric, onClick = { onChange(ex.copy(isometric = true)) }, label = { Text("Isometric") })
+                    FilterChip(!ex.oneSide && !ex.hold, onClick = { onChange(ex.copy(oneSide = false, hold = false)) }, label = { Text("Normal") })
+                    FilterChip(ex.oneSide, onClick = { onChange(ex.copy(oneSide = true, hold = false)) }, label = { Text("One side") })
+                    FilterChip(ex.hold, onClick = { onChange(ex.copy(hold = true, oneSide = false)) }, label = { Text("Hold") })
                 }
                 // Grip or handle: each one keeps its own weights.
                 if (showGrip) Row(

@@ -13,10 +13,10 @@ class ProgressOverviewTest {
 
     private fun p(
         uid: String, exercise: String, weight: Double?, reps: Int, daysAgo: Int,
-        grip: String? = null, iso: Boolean = false, setup: String = "home", workout: String = "w$daysAgo",
+        grip: String? = null, hold: Boolean = false, oneSide: Boolean = false, setup: String = "home", workout: String = "w$daysAgo",
     ) = ProgressPoint(
         id = "$workout$uid$exercise$grip", workoutId = workout, uid = uid, exercise = exercise, exerciseKey = exerciseKey(exercise),
-        setupKey = setup, gymId = "home", grip = grip, isometric = iso, at = now - daysAgo * day, topWeight = weight, topReps = reps, sets = 3,
+        setupKey = setup, gymId = "home", grip = grip, oneSide = oneSide, hold = hold, at = now - daysAgo * day, topWeight = weight, topReps = reps, sets = 3,
     )
 
     @Test
@@ -37,10 +37,15 @@ class ProgressOverviewTest {
         assertEquals("↑ 1 rep", trend(p("c", "Leg press", 60.0, 13, 0), prev).text)
         assertEquals(TrendKind.Same, trend(p("c", "Leg press", 60.0, 12, 0), prev).kind)
         assertEquals(Trend(TrendKind.Down, "↓ 5 kg"), trend(p("c", "Leg press", 55.0, 15, 0), prev))
-        // Isometric: hold time first, then weight.
-        val hold = p("c", "Calf leg press", 5.0, 20, 7, iso = true)
-        assertEquals("↑ 5 s", trend(p("c", "Calf leg press", 0.0, 25, 0, iso = true), hold).text)
-        assertEquals("↑ 2.5 kg", trend(p("c", "Calf leg press", 7.5, 20, 0, iso = true), hold).text)
+        // Holds: time first, then weight.
+        val hold = p("c", "Plank", 5.0, 20, 7, hold = true)
+        assertEquals("↑ 5 s", trend(p("c", "Plank", 0.0, 25, 0, hold = true), hold).text)
+        assertEquals("↑ 2.5 kg", trend(p("c", "Plank", 7.5, 20, 0, hold = true), hold).text)
+        // One side counts like any other set: weight first, then reps.
+        val kick = p("c", "Glute kickback machine", 35.0, 12, 7, oneSide = true)
+        assertEquals("↑ 5 kg", trend(p("c", "Glute kickback machine", 40.0, 10, 0, oneSide = true), kick).text)
+        assertEquals("35 × 12", kick.topText)
+        assertEquals("5 kg · 20 s", hold.topText)
     }
 
     @Test

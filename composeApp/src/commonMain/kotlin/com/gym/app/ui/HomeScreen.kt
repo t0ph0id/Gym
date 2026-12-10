@@ -354,7 +354,7 @@ private fun PlanCard(plan: Plan, canStart: Boolean, onStart: () -> Unit, onEdit:
             }
             Text(
                 if (plan.exercises.isEmpty()) "No exercises"
-                else "${plan.exercises.size} exercises · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.isometric, it.grip) },
+                else "${plan.exercises.size} exercises · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -408,7 +408,7 @@ private fun HistoryCard(workout: Workout, gymName: String?, solo: Boolean = fals
             }
             if (workout.exercises.isNotEmpty()) {
                 Text(
-                    workout.exercises.joinToString(", ") { exerciseLabel(it.name, it.isometric, it.grip) },
+                    workout.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

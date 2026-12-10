@@ -68,6 +68,7 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
     val points by vm.progress.collectAsState()
     val ownList by vm.ownExercises.list.collectAsState()
     val own = remember(ownList) { ownList.associate { exerciseKey(it.name) to it.toCatalog().muscle } }
+    val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
     val members = vm.members()
     val hasPartner = members.size > 1
     var both by rememberSaveable { mutableStateOf(startBoth && hasPartner) }
@@ -75,7 +76,7 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val who = if (both) members else listOf(vm.uid)
     val now = remember(points) { nowMillis() }
-    val balance = remember(points, who, period, own) { muscleBalance(points, who, now, period, own) }
+    val balance = remember(points, who, period, own, ownAlso) { muscleBalance(points, who, now, period, own, ownAlso) }
     val me = MaterialTheme.colorScheme.primary
     val partner = MaterialTheme.colorScheme.tertiary
     fun colorOf(uid: String?) = if (uid == null || uid == vm.uid) me else partner
@@ -126,7 +127,7 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
                     )
                 }
             }
-            val max = balance.loads.maxOf { it.sets }.coerceAtLeast(1)
+            val max = balance.loads.maxOf { it.sets }.coerceAtLeast(1.0)
             items(balance.loads, key = { it.muscle.name }) { load ->
                 val resting = load.muscle in balance.resting
                 val isOpen = open == load.muscle.name
@@ -176,7 +177,7 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
 
 /** One muscle: name, a bar scaled to the most-trained muscle, and its sets (and whose, for both). */
 @Composable
-private fun MuscleBar(load: MuscleLoad, max: Int, color: Color, resting: Boolean, who: String?, open: Boolean) {
+private fun MuscleBar(load: MuscleLoad, max: Double, color: Color, resting: Boolean, who: String?, open: Boolean) {
     Column(Modifier.alpha(if (resting) 0.5f else 1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(load.muscle.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -192,7 +193,7 @@ private fun MuscleBar(load: MuscleLoad, max: Int, color: Color, resting: Boolean
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Bar(load.sets.toFloat() / max, color, height = 10)
+        Bar((load.sets / max).toFloat(), color, height = 10)
     }
 }
 
@@ -200,13 +201,13 @@ private fun MuscleBar(load: MuscleLoad, max: Int, color: Color, resting: Boolean
 @Composable
 private fun PartBars(load: MuscleLoad, color: Color) {
     if (load.targets.size < 2) return
-    val max = load.targets.maxOf { it.sets }.coerceAtLeast(1)
+    val max = load.targets.maxOf { it.sets }.coerceAtLeast(1.0)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         load.targets.forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t.target.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(92.dp))
-                Box(Modifier.weight(1f)) { Bar(t.sets.toFloat() / max, color.copy(alpha = 0.75f), height = 6) }
-                Text("${t.sets}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
+                Box(Modifier.weight(1f)) { Bar((t.sets / max).toFloat(), color.copy(alpha = 0.75f), height = 6) }
+                Text(formatSets(t.sets), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp))
             }
         }
     }
@@ -215,11 +216,11 @@ private fun PartBars(load: MuscleLoad, color: Color) {
 /** Sets per week, oldest on the left: one column per person, side by side. */
 @Composable
 private fun WeekBars(weeks: List<BalanceWeek>, who: List<String>, colorOf: (String) -> Color) {
-    val max = weeks.maxOf { w -> who.maxOf { w.sets[it] ?: 0 } }.coerceAtLeast(1)
-    val total = weeks.sumOf { w -> who.sumOf { w.sets[it] ?: 0 } }
+    val max = weeks.maxOf { w -> who.maxOf { w.sets[it] ?: 0.0 } }.coerceAtLeast(1.0)
+    val total = weeks.sumOf { w -> who.sumOf { w.sets[it] ?: 0.0 } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Sets per week", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (total == 0) {
+        if (total == 0.0) {
             Text("None in this period.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return
         }
@@ -228,11 +229,11 @@ private fun WeekBars(weeks: List<BalanceWeek>, who: List<String>, colorOf: (Stri
             weeks.forEach { w ->
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.Bottom) {
                     who.forEach { u ->
-                        val n = w.sets[u] ?: 0
+                        val n = w.sets[u] ?: 0.0
                         Box(
                             Modifier.weight(1f)
-                                .fillMaxHeight(if (n == 0) 0.04f else n.toFloat() / max)
-                                .background(if (n == 0) track else colorOf(u), RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                                .fillMaxHeight(if (n == 0.0) 0.04f else (n / max).toFloat())
+                                .background(if (n == 0.0) track else colorOf(u), RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
                         )
                     }
                 }

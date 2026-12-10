@@ -56,10 +56,11 @@ import androidx.compose.ui.semantics.contentDescription
 
 /* An exercise's setup line and dialog (type, brand, gym) and per-person machine notes. */
 
-/** "Wide grip · Isometric · gym80 · at Hotel gym", or a faint "Setup" prompt when nothing is set. */
+/** "Wide grip · One side · gym80 · at Hotel gym", or a faint "Setup" prompt when nothing is set. */
 @Composable
 internal fun SetupLine(
-    isometric: Boolean,
+    oneSide: Boolean,
+    hold: Boolean = false,
     brand: String?,
     otherGym: String?,
     grip: String? = null,
@@ -67,7 +68,7 @@ internal fun SetupLine(
     sameAs: String? = null,
     onClick: () -> Unit,
 ) {
-    val parts = listOfNotNull(grip, "Isometric".takeIf { isometric }, brand, otherGym?.let { "at $it" }, sameAs?.let { "same as $it" })
+    val parts = listOfNotNull(grip, "One side".takeIf { oneSide }, "Hold".takeIf { hold }, brand, otherGym?.let { "at $it" }, sameAs?.let { "same as $it" })
     Row(
         Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -98,20 +99,21 @@ internal fun ExerciseSetupDialog(
     exercise: WorkoutExercise,
     onDismiss: () -> Unit,
     /** [linkTo]: a setup at another gym it's the same machine as; [unlink]: no longer linked. */
-    onSave: (gymId: String?, brand: String?, isometric: Boolean, grip: String?, linkTo: String?, unlink: Boolean) -> Unit,
+    onSave: (gymId: String?, brand: String?, oneSide: Boolean, hold: Boolean, grip: String?, linkTo: String?, unlink: Boolean) -> Unit,
 ) {
     var gymId by remember { mutableStateOf(exercise.gymId ?: workoutGymId) }
     var grip by remember { mutableStateOf(exercise.grip.orEmpty()) }
-    var isometric by remember { mutableStateOf(exercise.isometric) }
+    var oneSide by remember { mutableStateOf(exercise.oneSide) }
+    var hold by remember { mutableStateOf(exercise.hold) }
     var brand by remember { mutableStateOf(exercise.brand) }
     val brandOptions = remember(gymId, gyms) { vm.gyms.brandOptions(gymId) }
 
     // "Same machine as": where you've done it at other gyms (machines only; free weights are shared anyway).
     val memory by vm.memory.collectAsState()
     val links = vm.machineLinks()
-    val key = weightKeys(exercise.name, gymId, brand, isometric, grip.trim().ifEmpty { null }).first()
+    val key = weightKeys(exercise.name, gymId, brand, oneSide, grip.trim().ifEmpty { null }, hold).first()
     val elsewhere = if (vm.isFreeWeight(exercise.name)) emptyMap()
-    else memory.doneElsewhere(listOf(vm.uid) + vm.members().filter { it != vm.uid }, exercise.name, gymId, isometric, grip.trim().ifEmpty { null })
+    else memory.doneElsewhere(listOf(vm.uid) + vm.members().filter { it != vm.uid }, exercise.name, gymId, oneSide, grip.trim().ifEmpty { null }, hold)
     val linkedNow = elsewhere.keys.firstOrNull { it in sameMachine(key, links) || gymLevel(it) in sameMachine(key, links) }
     var sameAs by remember(key) { mutableStateOf(linkedNow) }
     AlertDialog(
@@ -123,8 +125,10 @@ internal fun ExerciseSetupDialog(
                 GripChooser(grip) { grip = it }
                 Text("Type", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(!isometric, onClick = { isometric = false }, label = { Text("Normal") })
-                    FilterChip(isometric, onClick = { isometric = true }, label = { Text("Isometric") })
+                    // One side counts reps; a hold counts seconds held.
+                    FilterChip(!oneSide && !hold, onClick = { oneSide = false; hold = false }, label = { Text("Normal") })
+                    FilterChip(oneSide, onClick = { oneSide = true; hold = false }, label = { Text("One side") })
+                    FilterChip(hold, onClick = { hold = true; oneSide = false }, label = { Text("Hold") })
                 }
                 Text("Machine brand", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -164,7 +168,7 @@ internal fun ExerciseSetupDialog(
         confirmButton = {
             TextButton(onClick = {
                 val changed = sameAs != linkedNow
-                onSave(gymId, brand, isometric, grip.trim().ifEmpty { null }, sameAs.takeIf { changed }, changed && sameAs == null)
+                onSave(gymId, brand, oneSide, hold, grip.trim().ifEmpty { null }, sameAs.takeIf { changed }, changed && sameAs == null)
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

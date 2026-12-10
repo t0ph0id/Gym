@@ -80,6 +80,12 @@ import com.gym.app.formatWeight
 
 fun setsLabel(n: Int): String = if (n == 1) "1 set" else "$n sets"
 
+/** "12 sets", "12.5 sets": muscle counts can have halves, from sets that also worked a muscle. */
+fun setsLabel(n: Double): String = if (n == 1.0) "1 set" else "${formatSets(n)} sets"
+
+/** "12" or "12.5". */
+fun formatSets(n: Double): String = formatWeight(kotlin.math.round(n * 10) / 10)
+
 /** "1'480 kg" style volume. */
 fun formatVolume(kg: Double): String {
     val whole = kg.toLong().toString()
@@ -100,7 +106,7 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
     val name = points.lastOrNull()?.exercise ?: "Progress"
 
     // Setups seen for this exercise (the same machine at several gyms counts as one), most recently
-    // used first; then "All gyms" for each version (grip, isometric) done at more than one gym.
+    // used first; then "All gyms" for each version (grip, one side, hold) done at more than one gym.
     val setups = remember(points) {
         points.groupBy { it.setupKey }.entries.sortedByDescending { e -> e.value.maxOf { it.at } }.map { it.key }
     }
@@ -121,13 +127,13 @@ fun ProgressScreen(vm: GymViewModel, exerciseKey: String) {
     fun setupLabel(key: String): String {
         if (key.startsWith(ALL_GYMS)) {
             val p = points.first { versionOf(it.setupKey) == key.removePrefix(ALL_GYMS) }
-            return listOfNotNull(p.grip, "All gyms", "Isometric".takeIf { p.isometric }).joinToString(" · ")
+            return listOfNotNull(p.grip, "All gyms", "One side".takeIf { p.oneSide }, "Hold".takeIf { p.hold }).joinToString(" · ")
         }
         val here = points.filter { it.setupKey == key }
         val p = here.first()
         val gyms = here.map { vm.gymName(it.gymId) }.distinct().joinToString(" + ")
         val brands = here.mapNotNull { it.brand }.distinct().joinToString(" + ").ifEmpty { null }
-        return listOfNotNull(p.grip, gyms, brands, "Isometric".takeIf { p.isometric }).joinToString(" · ")
+        return listOfNotNull(p.grip, gyms, brands, "One side".takeIf { p.oneSide }, "Hold".takeIf { p.hold }).joinToString(" · ")
     }
 
     // "Same machine": the raw setups of this version at other gyms, to link with the shown one.

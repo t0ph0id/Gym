@@ -17,10 +17,10 @@ class WeightMemoryTest {
         name: String = "Leg press",
         gymId: String? = null,
         brand: String? = null,
-        isometric: Boolean = false,
+        oneSide: Boolean = false,
         sets: Int = 3,
         reps: Int = 10,
-    ) = WorkoutExercise(id, name, sets, reps, gymId, brand, isometric)
+    ) = WorkoutExercise(id, name, sets, reps, gymId, brand, oneSide)
 
     private fun workout(vararg exercises: WorkoutExercise, gymId: String? = home) =
         Workout(id = "w1", name = "Test", gymId = gymId, exercises = exercises.toList(), startedAt = 1)
@@ -58,14 +58,14 @@ class WeightMemoryTest {
     fun legacyWeightsCountOnlyForHomeGymAndNormalType() {
         val m = memory(chris to LastWeights(mapOf("leg press" to 60.0)))
         assertEquals(60.0, m.weight(chris, workout(ex()), ex()))
-        assertNull(m.weight(chris, workout(ex(isometric = true)), ex(isometric = true)))
+        assertNull(m.weight(chris, workout(ex(oneSide = true)), ex(oneSide = true)))
         assertNull(m.weight(chris, workout(ex(), gymId = other), ex()))
     }
 
     @Test
     fun isometricIsRememberedSeparately() {
         val m = memory(chris to LastWeights(mapOf("leg press@home" to 70.0, "leg press~iso@home" to 120.0)))
-        assertEquals(120.0, m.weight(chris, workout(ex(isometric = true)), ex(isometric = true)))
+        assertEquals(120.0, m.weight(chris, workout(ex(oneSide = true)), ex(oneSide = true)))
         assertEquals(70.0, m.weight(chris, workout(ex()), ex()))
     }
 
@@ -261,7 +261,7 @@ class WeightMemoryTest {
         val m = memory()
         assertEquals("leg press@home@gym80", m.noteKey(workout(ex(brand = "gym80")), ex(brand = "gym80")))
         assertEquals("leg press@home", m.noteKey(workout(ex()), ex()))
-        assertEquals("leg press~iso@oerlikon", m.noteKey(workout(ex(isometric = true), gymId = other), ex(isometric = true)))
+        assertEquals("leg press~iso@oerlikon", m.noteKey(workout(ex(oneSide = true), gymId = other), ex(oneSide = true)))
     }
 
     @Test

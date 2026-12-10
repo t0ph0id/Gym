@@ -29,10 +29,32 @@ class CoreLogicTest {
     }
 
     @Test
-    fun isometricWeightsAreKeptApartFromNormal() {
+    fun oneSideWeightsAreKeptApartFromNormal() {
         val normal = weightKeys("Leg press", "home", "gym80")
-        val iso = weightKeys("Leg press", "home", "gym80", isometric = true)
-        assertTrue(normal.none { it in iso }, "isometric and normal keys must not overlap: $normal vs $iso")
+        val iso = weightKeys("Leg press", "home", "gym80", oneSide = true)
+        assertTrue(normal.none { it in iso }, "one-side and normal keys must not overlap: $normal vs $iso")
+    }
+
+    @Test
+    fun oneSideKeepsItsOldKeyAndHoldsGetTheirOwn() {
+        // One side is stored as "~iso" from when the flag was called isometric, so old weights still match.
+        assertEquals("leg press~iso@home", weightKeys("Leg press", "home", null, oneSide = true).first())
+        val hold = weightKeys("Leg press", "home", null, hold = true)
+        assertEquals("leg press~hold@home", hold.first())
+        assertTrue(hold.none { it in weightKeys("Leg press", "home", null, oneSide = true) })
+    }
+
+    @Test
+    fun oneSideIsStoredUnderItsOldName() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val ex = WorkoutExercise("a", "Glute kickback machine", oneSide = true)
+        val text = json.encodeToString(WorkoutExercise.serializer(), ex)
+        assertTrue("\"isometric\":true" in text, text)
+        // A workout saved before the rename reads back as one side, not a hold.
+        val old = json.decodeFromString(WorkoutExercise.serializer(), """{"id":"a","name":"Cable curl","isometric":true}""")
+        assertTrue(old.oneSide && !old.hold)
+        val point = json.decodeFromString(ProgressPoint.serializer(), """{"id":"p","isometric":true}""")
+        assertTrue(point.oneSide && !point.hold)
     }
 
     @Test

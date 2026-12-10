@@ -12,6 +12,9 @@ import kotlinx.datetime.TimeZone
  * for the least trained of them, and only the targets you just trained rest. A group whose main part
  * lags far behind (hamstrings next to quads) counts as only as trained as that part, so plenty of
  * squats and calf raises don't hide the gap.
+ *
+ * Each set counts in full for the part it mainly works and as half a set for the parts it also works
+ * ([alsoWorks]): a row also counts for biceps and rear delts, a kickback for hamstrings.
  */
 
 /** Muscles a suggested plan can focus on (cardio and "Other" are left out). */
@@ -54,8 +57,40 @@ val MAIN_PARTS: Map<Muscle, List<Target>> = mapOf(
     Muscle.Shoulders to listOf(Target.FrontDelts, Target.SideDelts, Target.RearDelts),
 )
 
-/** How much a target was trained in the period: finished sets, and when it was last trained (ever). */
-data class TargetLoad(val target: Target, val sets: Int, val lastAt: Long?)
+/** How much each set counts for a part an exercise also works (see [alsoWorks]). */
+const val SECONDARY_SHARE = 0.5
+
+/**
+ * The parts an exercise works besides its main [target], each counted as [SECONDARY_SHARE] of a set:
+ * what you set for your own exercises ([own], by [exerciseKey]), otherwise guessed from the name,
+ * e.g. rows → biceps and rear delts, squats → glutes, hip thrusts and kickbacks → hamstrings.
+ */
+fun alsoWorks(name: String, target: Target?, own: Map<String, List<Target>> = emptyMap()): List<Target> {
+    own[exerciseKey(name)]?.let { set -> return set.filter { it != target } }
+    fun has(vararg words: String) = words.any { it in name.lowercase() }
+    return when (target) {
+        Target.Quads -> if (has("squat", "leg press", "lunge", "step-up", "split")) listOf(Target.Glutes) else emptyList()
+        Target.Hamstrings -> if (has("romanian", "stiff", "good morning", "deadlift")) listOf(Target.Glutes, Target.LowerBack) else emptyList()
+        Target.Glutes -> if (has("thrust", "bridge", "kickback")) listOf(Target.Hamstrings) else emptyList()
+        Target.LowerBack -> if (has("deadlift", "rack pull", "extension")) listOf(Target.Hamstrings, Target.Glutes) else emptyList()
+        Target.Lats -> if (has("straight-arm", "straight arm", "pullover")) emptyList() else listOf(Target.Biceps)
+        Target.UpperBack -> when {
+            has("row") -> listOf(Target.Biceps, Target.RearDelts)
+            has("face pull") -> listOf(Target.RearDelts)
+            else -> emptyList()
+        }
+        Target.Chest -> if (has("fly", "flye", "crossover", "pec deck", "butterfly")) emptyList() else listOf(Target.Triceps, Target.FrontDelts)
+        Target.FrontDelts -> if (has("press", "push")) listOf(Target.Triceps) else emptyList()
+        Target.Triceps -> if (has("close-grip", "close grip", "dip")) listOf(Target.Chest) else emptyList()
+        else -> emptyList()
+    }
+}
+
+/**
+ * How much a target was trained in the period: finished sets (half for a set that only also worked
+ * it), and when it was last trained as the main part (ever).
+ */
+data class TargetLoad(val target: Target, val sets: Double, val lastAt: Long?)
 
 /**
  * How much a muscle was trained in the period, in all and per [targets] (least trained first).
@@ -63,7 +98,7 @@ data class TargetLoad(val target: Target, val sets: Int, val lastAt: Long?)
  */
 data class MuscleLoad(
     val muscle: Muscle,
-    val sets: Int,
+    val sets: Double,
     val lastAt: Long?,
     val targets: List<TargetLoad> = emptyList(),
     val lowest: String? = null,
@@ -80,7 +115,7 @@ data class MuscleLoad(
         }
 
     /** Sets it counts as when picking what to suggest: with a [lagging] part, as if every main part had only its sets. */
-    val need: Int
+    val need: Double
         get() = lagging?.let { minOf(sets, it.sets * MAIN_PARTS.getValue(muscle).size) } ?: sets
 }
 
@@ -212,16 +247,23 @@ private val byLeastTrained = compareBy<TargetLoad>({ it.sets }, { it.lastAt ?: L
  * either of you has shows up instead of being filled by the other's sets. When it was last trained
  * is still by either of you.
  */
-fun muscleLoads(points: List<ProgressPoint>, members: List<String>, from: Long, own: Map<String, Muscle> = emptyMap()): List<MuscleLoad> {
+fun muscleLoads(
+    points: List<ProgressPoint>,
+    members: List<String>,
+    from: Long,
+    own: Map<String, Muscle> = emptyMap(),
+    /** Your own exercises' [alsoWorks] settings. */
+    ownAlso: Map<String, List<Target>> = emptyMap(),
+): List<MuscleLoad> {
     val done = points.filter { it.uid in members && it.sets > 0 }.map { it to targetOf(it.exercise, own) }
-    val setsBy = done.filter { it.first.at >= from }.groupBy { it.first.uid to it.second }
-        .mapValues { (_, p) -> p.sumOf { it.first.sets } }
+    val setsBy = done.filter { it.first.at >= from }.flatMap { (p, t) -> creditsOf(p, t, ownAlso) }
+        .groupBy({ it.first }, { it.second }).mapValues { (_, n) -> n.sum() }
     val lastBy = done.groupBy { it.second }.mapValues { (_, p) -> p.maxOf { it.first.at } }
     return PLANNED_MUSCLES.map { m ->
         val parts = Target.of(m)
-        val totals = members.associateWith { u -> parts.sumOf { setsBy[u to it] ?: 0 } }
+        val totals = members.associateWith { u -> parts.sumOf { setsBy[u to it] ?: 0.0 } }
         val lowest = members.minBy { totals.getValue(it) }
-        val targets = parts.map { t -> TargetLoad(t, setsBy[lowest to t] ?: 0, lastBy[t]) }.sortedWith(byLeastTrained)
+        val targets = parts.map { t -> TargetLoad(t, setsBy[lowest to t] ?: 0.0, lastBy[t]) }.sortedWith(byLeastTrained)
         val two = members.size > 1
         MuscleLoad(
             m, targets.sumOf { it.sets }, targets.mapNotNull { it.lastAt }.maxOrNull(), targets,
@@ -229,6 +271,11 @@ fun muscleLoads(points: List<ProgressPoint>, members: List<String>, from: Long, 
         )
     }.sortedWith(compareBy<MuscleLoad>({ it.sets }, { it.lastAt ?: Long.MIN_VALUE }, { PLANNED_MUSCLES.indexOf(it.muscle) }))
 }
+
+/** What one progress point counts for: (person to part) with its sets, the main part in full and the rest at [SECONDARY_SHARE]. */
+internal fun creditsOf(p: ProgressPoint, main: Target?, ownAlso: Map<String, List<Target>>): List<Pair<Pair<String, Target>, Double>> =
+    listOfNotNull(main?.let { (p.uid to it) to p.sets.toDouble() }) +
+        alsoWorks(p.exercise, main, ownAlso).map { (p.uid to it) to p.sets * SECONDARY_SHARE }
 
 /**
  * Suggests a plan for [members] (one person, or both partners together) from their [points].
@@ -263,7 +310,8 @@ fun suggestPlan(
     val from = now - days * 86_400_000L
     // Least needed first: a group with a lagging main part ranks by that part, not its total; on a
     // tie, the one with fewer sets in all (a muscle never trained beats one with a part behind).
-    val loads = muscleLoads(points, members, from, ownMuscles).sortedWith(
+    val ownAlso = own.mapNotNull { e -> e.alsoWorks?.let { exerciseKey(e.name) to it } }.toMap()
+    val loads = muscleLoads(points, members, from, ownMuscles, ownAlso).sortedWith(
         compareBy<MuscleLoad>({ it.need }, { it.sets }, { it.lastAt ?: Long.MIN_VALUE }, { PLANNED_MUSCLES.indexOf(it.muscle) }),
     )
     // Skip what was just trained; if that leaves too few, top up with the least trained of those.

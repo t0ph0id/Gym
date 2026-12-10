@@ -326,7 +326,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                 WorkoutExercise(
                     id = newId(), name = it.name, targetSets = it.sets, targetReps = it.reps,
                     brand = it.brand?.takeIf { b -> gyms.byId(gymId)?.brands?.contains(b) != false },
-                    isometric = it.isometric,
+                    oneSide = it.oneSide,
+                    hold = it.hold,
                     grip = it.grip,
                 )
             },
@@ -493,8 +494,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     }
 
     /**
-     * Sets one exercise's gym (null = same as the workout), machine brand, whether it's an
-     * isometric version, and its grip or handle.
+     * Sets one exercise's gym (null = same as the workout), machine brand, whether it's done one
+     * side at a time or as a timed hold, and its grip or handle.
      */
     fun changeExerciseSetup(
         workout: Workout,
@@ -502,8 +503,9 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         exerciseId: String,
         gymId: String?,
         brand: String?,
-        isometric: Boolean,
+        oneSide: Boolean,
         grip: String?,
+        hold: Boolean = false,
         /** "Same machine as": link to this setup at another gym, or unlink ([unlink]); null = unchanged. */
         linkTo: String? = null,
         unlink: Boolean = false,
@@ -515,7 +517,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                     it.copy(
                         gymId = gymId?.takeIf { g -> g != workoutGym },
                         brand = brand,
-                        isometric = isometric,
+                        oneSide = oneSide,
+                        hold = hold,
                         grip = grip?.trim()?.takeIf { g -> g.isNotEmpty() },
                     )
                 } else it
@@ -523,7 +526,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         )
         val changed = updated.exercises.first { it.id == exerciseId }
         val links = machineLinks()
-        val key = weightKeys(changed.name, gymOf(updated, changed), changed.brand, changed.isometric, changed.grip).first()
+        val key = weightKeys(changed.name, gymOf(updated, changed), changed.brand, changed.oneSide, changed.grip, changed.hold).first()
         val newLinks = if (linkTo != null || unlink) linkSetup(links, key, linkTo) else links
         if (updated == workout && newLinks == links) return
         // Linked just now: the sets fill from the other gym's weights straight away.
@@ -608,7 +611,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     /** Other gyms where this exercise's machine is linked as the same one ("Evo Oerlikon"), or null. */
     fun linkedGyms(workout: Workout, ex: WorkoutExercise): String? {
         val gym = gymOf(workout, ex)
-        val key = weightKeys(ex.name, gym, ex.brand, ex.isometric, ex.grip).first()
+        val key = weightKeys(ex.name, gym, ex.brand, ex.oneSide, ex.grip, ex.hold).first()
         return sameMachine(key, machineLinks()).map { it.split("@").getOrNull(1) }.filterNotNull()
             .filter { it != gym }.distinct().map { gymName(it) }.ifEmpty { null }?.joinToString(", ")
     }

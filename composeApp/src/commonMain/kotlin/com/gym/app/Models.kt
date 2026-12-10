@@ -1,5 +1,6 @@
 package com.gym.app
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /*
@@ -75,8 +76,14 @@ data class PlanExercise(
     val reps: Int = 10,
     /** Preferred machine brand, e.g. "gym80"; null = not specified. */
     val brand: String? = null,
-    /** Isometric version of the exercise (still logged as weight × reps). */
-    val isometric: Boolean = false,
+    /**
+     * Done one side at a time (one arm or leg), logged as weight × reps. Stored as "isometric",
+     * the flag's first name, which was only ever used to mean this, so old data needs no change.
+     */
+    @SerialName("isometric")
+    val oneSide: Boolean = false,
+    /** A timed hold (plank, wall sit): the reps are seconds held, and the best is the longest. */
+    val hold: Boolean = false,
     /** Grip or handle, e.g. "Wide grip" or "V-handle"; null = not set. Weights are kept per grip. */
     val grip: String? = null,
 )
@@ -147,8 +154,14 @@ data class WorkoutExercise(
     val gymId: String? = null,
     /** Machine brand used, e.g. "Technogym". */
     val brand: String? = null,
-    /** Isometric version of the exercise (still logged as weight × reps). */
-    val isometric: Boolean = false,
+    /**
+     * Done one side at a time (one arm or leg), logged as weight × reps. Stored as "isometric",
+     * the flag's first name, which was only ever used to mean this, so old data needs no change.
+     */
+    @SerialName("isometric")
+    val oneSide: Boolean = false,
+    /** A timed hold (plank, wall sit): the reps are seconds held, and the best is the longest. */
+    val hold: Boolean = false,
     /** Grip or handle, e.g. "Wide grip" or "V-handle"; null = not set. Weights are kept per grip. */
     val grip: String? = null,
 )
@@ -228,6 +241,8 @@ data class CustomExercise(
     val muscle: String = "Other",
     /** [Equipment] enum name */
     val equipment: String = "Other",
+    /** [Target] enum names of the parts it also works (half a set each); null = guessed from the name. */
+    val alsoWorks: List<String>? = null,
 )
 
 /**
@@ -272,7 +287,11 @@ data class ProgressPoint(
     val setupKey: String = "",
     val gymId: String = "",
     val brand: String? = null,
-    val isometric: Boolean = false,
+    /** One side at a time; stored as "isometric", see [WorkoutExercise.oneSide]. */
+    @SerialName("isometric")
+    val oneSide: Boolean = false,
+    /** A timed hold: [topReps] are seconds. */
+    val hold: Boolean = false,
     val grip: String? = null,
     val at: Long = 0,
     val topWeight: Double? = null,
@@ -299,9 +318,10 @@ fun exerciseKey(name: String) = name.trim().lowercase()
  * Keys under which a working weight is remembered, most specific first: same gym and brand, then
  * same gym. Weights are never carried between gyms, since machines differ.
  */
-fun weightKeys(name: String, gymId: String, brand: String?, isometric: Boolean = false, grip: String? = null): List<String> {
-    // Isometric versions and other grips use different loads, so they're remembered apart.
-    val key = exerciseKey(name) + (if (isometric) "~iso" else "") + (gripKey(grip)?.let { "~$it" } ?: "")
+fun weightKeys(name: String, gymId: String, brand: String?, oneSide: Boolean = false, grip: String? = null, hold: Boolean = false): List<String> {
+    // One-side versions, holds and other grips use different loads, so they're remembered apart.
+    // "~iso" is one side's marker from when the flag was called isometric; kept so old keys still match.
+    val key = exerciseKey(name) + (if (oneSide) "~iso" else "") + (if (hold) "~hold" else "") + (gripKey(grip)?.let { "~$it" } ?: "")
     return listOfNotNull(brand?.let { "$key@$gymId@${it.trim().lowercase()}" }, "$key@$gymId")
 }
 
@@ -339,7 +359,7 @@ fun linkSetup(links: Map<String, String>, key: String, other: String?): Map<Stri
     return relinkMachines(links, mine + group, group + key)
 }
 
-/** A setup key's exercise version: name + isometric + grip, without the gym and brand. */
+/** A setup key's exercise version: name + one side / hold + grip, without the gym and brand. */
 fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
 
 /** Where a free-weight exercise's sessions at every gym meet. */
@@ -375,9 +395,9 @@ fun relinkMachines(links: Map<String, String>, old: Collection<String>, keys: Co
 /** [grip] normalised for keys ("wide grip"), or null when it isn't set. */
 fun gripKey(grip: String?): String? = grip?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
-/** "Seated cable row (wide grip, isometric)": the name plus whatever makes it a different version. */
-fun exerciseLabel(name: String, isometric: Boolean = false, grip: String? = null): String {
-    val extra = listOfNotNull(gripKey(grip), "isometric".takeIf { isometric })
+/** "Cable curl (single handle, one side)": the name plus whatever makes it a different version. */
+fun exerciseLabel(name: String, oneSide: Boolean = false, grip: String? = null, hold: Boolean = false): String {
+    val extra = listOfNotNull(gripKey(grip), "one side".takeIf { oneSide }, "hold".takeIf { hold })
     return if (extra.isEmpty()) name else "$name (${extra.joinToString(", ")})"
 }
 

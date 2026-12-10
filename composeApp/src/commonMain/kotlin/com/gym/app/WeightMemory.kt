@@ -5,7 +5,7 @@ package com.gym.app
  * which weight to pre-fill, how to re-fill when the gym/brand/type changes, what to remember when
  * a workout is finished, and the "Last time" line.
  *
- * Weights are remembered per exercise + gym + machine brand (+ isometric, + grip), see [weightKeys].
+ * Weights are remembered per exercise + gym + machine brand (+ one side or hold, + grip), see [weightKeys].
  */
 class WeightMemory(
     private val byMember: Map<String, LastWeights>,
@@ -33,8 +33,8 @@ class WeightMemory(
      * Where this exercise version was done at gyms other than [gymId]: setup key → that last session.
      * [members] in order of preference (yours first); a gym's branded setup hides its plain one.
      */
-    fun doneElsewhere(members: List<String>, name: String, gymId: String, isometric: Boolean, grip: String?): Map<String, Performance> {
-        val version = versionOf(weightKeys(name, gymId, null, isometric, grip).first())
+    fun doneElsewhere(members: List<String>, name: String, gymId: String, oneSide: Boolean, grip: String?, hold: Boolean = false): Map<String, Performance> {
+        val version = versionOf(weightKeys(name, gymId, null, oneSide, grip, hold).first())
         val found = linkedMapOf<String, Performance>()
         for (m in members) {
             val last = byMember[m]?.last.orEmpty()
@@ -54,20 +54,20 @@ class WeightMemory(
     /** Where this exercise was actually done. */
     fun gymOf(workout: Workout, ex: WorkoutExercise): String = ex.gymId ?: workout.gymId ?: homeGymId
 
-    fun weight(member: String, name: String, gymId: String, brand: String?, isometric: Boolean, grip: String? = null): Double? {
+    fun weight(member: String, name: String, gymId: String, brand: String?, oneSide: Boolean, grip: String? = null, hold: Boolean = false): Double? {
         val weights = byMember[member]?.weights ?: return null
-        freshest(member, name, weightKeys(name, gymId, brand, isometric, grip)) { it in weights }?.let { return weights[it] }
-        // Weights saved before gyms existed were all at the home gym (and never isometric or with a grip).
-        return if (gymId == homeGymId && !isometric && gripKey(grip) == null) weights[exerciseKey(name)] else null
+        freshest(member, name, weightKeys(name, gymId, brand, oneSide, grip, hold)) { it in weights }?.let { return weights[it] }
+        // Weights saved before gyms existed were all at the home gym (and never one side, a hold or with a grip).
+        return if (gymId == homeGymId && !oneSide && !hold && gripKey(grip) == null) weights[exerciseKey(name)] else null
     }
 
     fun weight(member: String, workout: Workout, ex: WorkoutExercise): Double? =
-        weight(member, ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)
+        weight(member, ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)
 
     /** What [member] did last time for this exercise in the same setup, if anything. */
     fun lastTime(member: String, workout: Workout, ex: WorkoutExercise): Performance? {
         val last = byMember[member]?.last ?: return null
-        return freshest(member, ex.name, weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)) { it in last }?.let { last[it] }
+        return freshest(member, ex.name, weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)) { it in last }?.let { last[it] }
     }
 
     /**
@@ -105,13 +105,13 @@ class WeightMemory(
     fun note(member: String, workout: Workout, ex: WorkoutExercise): String? {
         val notes = notesByMember[member] ?: return null
         // Seat and pad settings belong to the machine, so they're shared by every grip.
-        for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric)) notes[key]?.let { return it }
+        for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, hold = ex.hold)) notes[key]?.let { return it }
         return null
     }
 
     /** Where a note for this exercise is saved: as specific as the setup allows (gym + brand). */
     fun noteKey(workout: Workout, ex: WorkoutExercise): String =
-        weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric).first()
+        weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, hold = ex.hold).first()
 
     /** Fresh sets for each member, pre-filled with their remembered weight and the target reps. */
     fun newSets(
@@ -179,7 +179,7 @@ class WeightMemory(
                 val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }
                 if (counted.isEmpty()) continue
                 val gymId = gymOf(workout, ex)
-                val setupKey = weightKeys(ex.name, gymId, ex.brand, ex.isometric, ex.grip).first()
+                val setupKey = weightKeys(ex.name, gymId, ex.brand, ex.oneSide, ex.grip, ex.hold).first()
                 val top = counted.maxWithOrNull(compareBy<WorkoutSet>({ it.weight ?: -1.0 }, { it.reps ?: -1 }))
                 progress += ProgressPoint(
                     id = "${workout.id}_${member}_${ex.id}",
@@ -190,7 +190,8 @@ class WeightMemory(
                     setupKey = setupKey,
                     gymId = gymId,
                     brand = ex.brand,
-                    isometric = ex.isometric,
+                    oneSide = ex.oneSide,
+                    hold = ex.hold,
                     grip = ex.grip,
                     at = now,
                     topWeight = top?.weight,
@@ -226,7 +227,7 @@ class WeightMemory(
                 if (exerciseKey(ex.name).isEmpty()) continue
                 // Only ticked sets count (un-ticked ones still hold pre-filled numbers nobody lifted).
                 val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }.sortedBy { it.order }
-                val keys = weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)
+                val keys = weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)
 
                 counted.lastOrNull { it.weight != null }?.weight?.let { w ->
                     keys.forEach { weightUpdates[it] = w }
@@ -284,9 +285,9 @@ class WeightMemory(
             // Setups this workout wrote at finish but no longer has (its grip, brand or type was changed
             // afterwards): go back to that setup's previous session, or forget it if there was none.
             // Progress records keep only the top set, so "Last time" comes back as that one set.
-            val current = workout.exercises.flatMap { weightKeys(it.name, gymOf(workout, it), it.brand, it.isometric, it.grip) }.toSet()
+            val current = workout.exercises.flatMap { weightKeys(it.name, gymOf(workout, it), it.brand, it.oneSide, it.grip, it.hold) }.toSet()
             for (key in last.filterValues { it.at == at }.keys - current) {
-                val before = others.filter { p -> p.uid == member && p.at < at && p.topWeight != null && key in weightKeys(p.exercise, p.gymId, p.brand, p.isometric, p.grip) }
+                val before = others.filter { p -> p.uid == member && p.at < at && p.topWeight != null && key in weightKeys(p.exercise, p.gymId, p.brand, p.oneSide, p.grip, p.hold) }
                     .maxByOrNull { it.at }
                 if (before != null) {
                     weights[key] = before.topWeight!!
@@ -300,7 +301,7 @@ class WeightMemory(
                 if (exerciseKey(ex.name).isEmpty()) continue
                 val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }.sortedBy { it.order }
                 if (counted.isEmpty()) continue
-                for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.isometric, ex.grip)) {
+                for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)) {
                     val newer = (last[key]?.at ?: Long.MIN_VALUE) > at
                     if (newer) continue
                     last[key] = Performance(counted.map { SetRecord(it.weight, it.reps) }, at)
@@ -328,10 +329,11 @@ class WeightMemory(
                     uid = member,
                     exercise = ex.name,
                     exerciseKey = exerciseKey(ex.name),
-                    setupKey = weightKeys(ex.name, gymId, ex.brand, ex.isometric, ex.grip).first(),
+                    setupKey = weightKeys(ex.name, gymId, ex.brand, ex.oneSide, ex.grip, ex.hold).first(),
                     gymId = gymId,
                     brand = ex.brand,
-                    isometric = ex.isometric,
+                    oneSide = ex.oneSide,
+                    hold = ex.hold,
                     grip = ex.grip,
                     at = at,
                     topWeight = top?.weight,

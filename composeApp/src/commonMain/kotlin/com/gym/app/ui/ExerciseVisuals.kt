@@ -1,5 +1,8 @@
 package com.gym.app.ui
 
+import com.gym.app.Target
+import com.gym.app.alsoWorks
+import com.gym.app.targetOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +71,8 @@ class CustomCatalog(
     val photos: Map<String, ByteArray> = emptyMap(),
     val setPhoto: (customId: String, jpeg: ByteArray?) -> Unit = { _, _ -> },
     val delete: (customId: String) -> Unit = {},
-    /** Saves a new name/muscle/equipment; returns a message to show instead if it can't. */
-    val edit: (customId: String, name: String, muscle: Muscle, equipment: Equipment) -> String? = { _, _, _, _ -> null },
+    /** Saves a new name/muscle/equipment/what else it works; returns a message to show instead if it can't. */
+    val edit: (customId: String, name: String, muscle: Muscle, equipment: Equipment, alsoWorks: List<Target>?) -> String? = { _, _, _, _, _ -> null },
 )
 
 val LocalCustomCatalog = compositionLocalOf { CustomCatalog() }
@@ -253,7 +256,7 @@ fun PhotoButtons(onPick: (fromCamera: Boolean) -> Unit, onRemove: (() -> Unit)? 
     }
 }
 
-/** "Edit" for your own exercises: name, muscle group and equipment. */
+/** "Edit" for your own exercises: name, muscle group, what else it works, and equipment. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditCustomExercise(exercise: CatalogExercise, onSaved: () -> Unit) {
@@ -264,6 +267,8 @@ private fun EditCustomExercise(exercise: CatalogExercise, onSaved: () -> Unit) {
     var name by remember { mutableStateOf(TextFieldValue(exercise.name, TextRange(exercise.name.length))) }
     var muscle by remember { mutableStateOf(exercise.muscle) }
     var equipment by remember { mutableStateOf(exercise.equipment) }
+    // What else it works: as set before, else the app's guess from the name (shown so it can be changed).
+    var also by remember { mutableStateOf(exercise.alsoWorks ?: alsoWorks(exercise.name, targetOf(exercise.name, exercise.muscle))) }
     var error by remember { mutableStateOf<String?>(null) }
     val renaming = exerciseKey(name.text) != exerciseKey(exercise.name)
     AlertDialog(
@@ -289,6 +294,18 @@ private fun EditCustomExercise(exercise: CatalogExercise, onSaved: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Muscle.entries.forEach { m -> FilterChip(muscle == m, onClick = { muscle = m }, label = { Text(m.label) }) }
                 }
+                val main = targetOf(name.text, muscle)
+                Text("Also works", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Each set counts as half a set for these in Muscle balance and Suggest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Target.entries.filter { it != main }.forEach { t ->
+                        FilterChip(t in also, onClick = { also = if (t in also) also - t else also + t }, label = { Text(t.label) })
+                    }
+                }
                 Text("Equipment", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Equipment.entries.forEach { e -> FilterChip(equipment == e, onClick = { equipment = e }, label = { Text(e.label) }) }
@@ -300,7 +317,7 @@ private fun EditCustomExercise(exercise: CatalogExercise, onSaved: () -> Unit) {
                 enabled = name.text.isNotBlank(),
                 onClick = {
                     val id = exercise.customId ?: return@TextButton
-                    error = custom.edit(id, name.text, muscle, equipment)
+                    error = custom.edit(id, name.text, muscle, equipment, also.filter { it != targetOf(name.text, muscle) })
                     if (error == null) { editing = false; onSaved() }
                 },
             ) { Text("Save") }

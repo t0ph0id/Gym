@@ -186,7 +186,7 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
         )
         Text(
             (if (resting) "resting · " else "") + (load.lagging?.let { "${it.target.label.lowercase()} behind · " } ?: "") +
-                (who?.let { "$it " } ?: "") + "${load.sets} set${if (load.sets == 1) "" else "s"}",
+                (who?.let { "$it " } ?: "") + setsLabel(load.sets),
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -198,8 +198,8 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
             buildAnnotatedString {
                 load.targets.forEachIndexed { i, t ->
                     if (i > 0) append(" · ")
-                    if (t.target in recent && !resting) withStyle(SpanStyle(color = faded)) { append("${t.target.label} ${t.sets}") }
-                    else append("${t.target.label} ${t.sets}")
+                    if (t.target in recent && !resting) withStyle(SpanStyle(color = faded)) { append("${t.target.label} ${formatSets(t.sets)}") }
+                    else append("${t.target.label} ${formatSets(t.sets)}")
                 }
             },
             style = MaterialTheme.typography.labelSmall,

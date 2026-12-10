@@ -43,6 +43,8 @@ data class CatalogExercise(
     val customId: String? = null,
     /** Set for entries of the warm-up & mobility catalogue. */
     val kind: WarmUpKind? = null,
+    /** Your own exercises: the parts it also works, as you set them; null = guessed from the name, see [com.gym.app.alsoWorks]. */
+    val alsoWorks: List<Target>? = null,
 ) {
     /** Start and end position photos. */
     private val photoId: String? get() = imageId?.takeIf { it !in ExerciseInstructions.noPhotos }
@@ -248,4 +250,5 @@ fun CustomExercise.toCatalog() = CatalogExercise(
     equipment = Equipment.entries.firstOrNull { it.name == equipment } ?: Equipment.Other,
     custom = true,
     customId = id,
+    alsoWorks = alsoWorks?.mapNotNull { n -> Target.entries.firstOrNull { it.name == n } },
 )
