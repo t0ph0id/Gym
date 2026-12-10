@@ -1,5 +1,12 @@
 package com.gym.app.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,15 +103,7 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
             showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
             filter = filter, onFilter = { filter = if (filter == it) null else it },
         )
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Search exercises, grips or machines") },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SearchBox(query, onChange = { query = it })
         if (shown.isEmpty()) {
             EmptyState("No matches", if (filter != null) "Nothing this month yet." else "No exercise matches \"$query\".")
         }
@@ -139,6 +138,7 @@ private fun BalanceCard(onClick: () -> Unit) {
     }
 }
 
+/** This month in two short lines: the title with Me / Both, then bests, went up and new (tap to filter). */
 @Composable
 private fun SummaryCard(
     bests: Int, up: Int, new: Int,
@@ -146,7 +146,7 @@ private fun SummaryCard(
     filter: String?, onFilter: (String) -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("This month", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (showWho) {
@@ -156,15 +156,15 @@ private fun SummaryCard(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("$bests", if (bests == 1) "new best" else "new bests", Icons.Default.EmojiEvents, selected = false, modifier = Modifier.weight(1f))
-                Stat("$up", "went up", null, selected = filter == "up", modifier = Modifier.weight(1f)) { onFilter("up") }
-                Stat("$new", if (new == 1) "new exercise" else "new exercises", null, selected = filter == "new", modifier = Modifier.weight(1f)) { onFilter("new") }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Stat("$bests", if (bests == 1) "best" else "bests", Icons.Default.EmojiEvents, selected = false, modifier = Modifier.weight(1f))
+                Stat("$up", "up", null, selected = filter == "up", modifier = Modifier.weight(1f)) { onFilter("up") }
+                Stat("$new", "new", null, selected = filter == "new", modifier = Modifier.weight(1f)) { onFilter("new") }
             }
             if (filter != null) {
                 Text(
-                    "Showing only exercises that ${if (filter == "up") "went up" else "are new"} this month. Tap again to show all.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "Only exercises that ${if (filter == "up") "went up" else "are new"} this month · tap again for all",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -172,34 +172,55 @@ private fun SummaryCard(
     }
 }
 
+/** "🏆 4 bests" / "4 up ›" on one line; tappable ones filter the list. */
 @Composable
 private fun Stat(
     value: String, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, selected: Boolean,
     modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier.clip(shape)
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier.clip(RoundedCornerShape(8.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(4.dp))
         }
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tint)
+        Spacer(Modifier.width(4.dp))
         Text(
             label + if (onClick != null) " ›" else "",
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
+    }
+}
+
+/** A slim search field (about 40 dp tall instead of a full text field's 56). */
+@Composable
+private fun SearchBox(query: String, onChange: (String) -> Unit) {
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 40.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                if (query.isEmpty()) Text("Search exercises, grips, machines", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicTextField(
+                    value = query,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = style,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search exercises" },
+                )
+            }
+            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, "Clear search", Modifier.size(18.dp)) }
+        }
     }
 }
 
