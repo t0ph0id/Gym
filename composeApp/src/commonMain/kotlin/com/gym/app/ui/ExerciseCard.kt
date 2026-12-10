@@ -226,7 +226,7 @@ internal fun ExerciseCard(
                         // One line in every column (or none at all) so both people's set rows stay level.
                         if (showLastTime) {
                             Text(
-                                "Last: " + (memory.lastTime(member, workout, exercise)?.summary() ?: "–"),
+                                "Last: " + (memory.lastTime(member, workout, exercise)?.summary(exercise.hold) ?: "–"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -256,7 +256,7 @@ internal fun ExerciseCard(
                             NoteLine(memory.note(member, workout, exercise)) { editingNoteFor = member }
                         }
                         // In every column when anyone has sets, so both people's rows stay level.
-                        if (sets.isNotEmpty()) SetHeader()
+                        if (sets.isNotEmpty()) SetHeader(exercise.hold)
                         fun save(s: WorkoutSet, updated: WorkoutSet) {
                             vm.updateSet(workout.id, s, updated)
                             // U4: ticking a set off starts the rest timer on this phone.
@@ -264,7 +264,7 @@ internal fun ExerciseCard(
                         }
                         theirs.forEach { s ->
                             key(s.id) {
-                                SetRow(s, vm.nameOf(member), accent) { updated ->
+                                SetRow(s, vm.nameOf(member), accent, exercise.hold) { updated ->
                                     // Ticked without weight or reps: ask first.
                                     val missing = if (updated.done && !s.done)
                                         missingOnTick(updated, theirs, catalogEntry?.equipment == Equipment.Bodyweight) else null

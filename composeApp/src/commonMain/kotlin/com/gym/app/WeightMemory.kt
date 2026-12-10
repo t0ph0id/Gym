@@ -88,6 +88,7 @@ class WeightMemory(
      * otherwise, or when the pre-filled weight has already gone past it.
      */
     fun suggestion(member: String, workout: Workout, ex: WorkoutExercise): Double? {
+        if (ex.hold) return null // a hold goes up in time, not weight
         val last = lastTime(member, workout, ex) ?: return null
         val top = last.sets.mapNotNull { it.weight }.maxOrNull()?.takeIf { it > 0 } ?: return null
         val atTop = last.sets.filter { it.weight == top }
@@ -169,42 +170,17 @@ class WeightMemory(
      */
     fun finish(workout: Workout, sets: List<WorkoutSet>, now: Long): FinishResult {
         val memory = afterFinish(workout, sets, now).toMutableMap()
-        val progress = mutableListOf<ProgressPoint>()
         val prs = mutableMapOf<String, MutableList<String>>()
-        for (member in sets.map { it.uid }.distinct()) {
+        val progress = progressPoints(workout, sets, now)
+        for ((member, points) in progress.groupBy { it.uid }) {
             val newBests = mutableMapOf<String, Double>()
-            for (ex in workout.exercises) {
-                if (exerciseKey(ex.name).isEmpty()) continue
-                // Only ticked sets count: un-ticked ones still hold pre-filled numbers nobody lifted.
-                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }
-                if (counted.isEmpty()) continue
-                val gymId = gymOf(workout, ex)
-                val setupKey = weightKeys(ex.name, gymId, ex.brand, ex.oneSide, ex.grip, ex.hold).first()
-                val top = counted.maxWithOrNull(compareBy<WorkoutSet>({ it.weight ?: -1.0 }, { it.reps ?: -1 }))
-                progress += ProgressPoint(
-                    id = "${workout.id}_${member}_${ex.id}",
-                    workoutId = workout.id,
-                    uid = member,
-                    exercise = ex.name,
-                    exerciseKey = exerciseKey(ex.name),
-                    setupKey = setupKey,
-                    gymId = gymId,
-                    brand = ex.brand,
-                    oneSide = ex.oneSide,
-                    hold = ex.hold,
-                    grip = ex.grip,
-                    at = now,
-                    topWeight = top?.weight,
-                    topReps = top?.reps,
-                    volume = counted.sumOf { (it.weight ?: 0.0) * (it.reps ?: 0) },
-                    sets = counted.size,
-                )
-                val topWeight = top?.weight ?: continue
+            for (p in points) {
+                val value = p.bestOrNull() ?: continue
                 // The same machine at another gym counts too.
                 val best = byMember[member]?.best.orEmpty()
-                val previous = sameSetups(member, ex.name, setupKey).mapNotNull { best[it] }.maxOrNull()
-                if (previous != null && topWeight > previous) prs.getOrPut(member) { mutableListOf() } += ex.name
-                if (previous == null || topWeight > previous) newBests[setupKey] = topWeight
+                val previous = sameSetups(member, p.exercise, p.setupKey).mapNotNull { best[it] }.maxOrNull()
+                if (previous != null && value > previous) prs.getOrPut(member) { mutableListOf() } += p.exercise
+                if (previous == null || value > previous) newBests[p.setupKey] = value
             }
             if (newBests.isNotEmpty()) {
                 val base = memory[member] ?: byMember[member] ?: LastWeights()
@@ -266,8 +242,8 @@ class WeightMemory(
 
         val prs = mutableMapOf<String, MutableList<String>>()
         for (p in points) {
-            val top = p.topWeight ?: continue
-            val previous = others.filter { it.uid == p.uid && it.setupKey == p.setupKey && it.at < at }.mapNotNull { it.topWeight }.maxOrNull()
+            val top = p.bestOrNull() ?: continue
+            val previous = others.filter { it.uid == p.uid && it.setupKey == p.setupKey && it.at < at }.mapNotNull { it.bestOrNull() }.maxOrNull()
             if (previous != null && top > previous) prs.getOrPut(p.uid) { mutableListOf() } += p.exercise
         }
 
@@ -277,7 +253,7 @@ class WeightMemory(
             var best = existing.best
             for (setupKey in (points + old).filter { it.uid == member }.map { it.setupKey }.distinct()) {
                 val top = (others.filter { it.uid == member && it.setupKey == setupKey } + points.filter { it.uid == member && it.setupKey == setupKey })
-                    .mapNotNull { it.topWeight }.maxOrNull()
+                    .mapNotNull { it.bestOrNull() }.maxOrNull()
                 best = if (top == null) best - setupKey else best + (setupKey to top)
             }
             val weights = existing.weights.toMutableMap()
@@ -322,7 +298,7 @@ class WeightMemory(
                 val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }
                 if (counted.isEmpty()) return@mapNotNull null
                 val gymId = gymOf(workout, ex)
-                val top = counted.maxWithOrNull(compareBy<WorkoutSet>({ it.weight ?: -1.0 }, { it.reps ?: -1 }))
+                val top = topSet(counted, ex.hold)
                 ProgressPoint(
                     id = "${workout.id}_${member}_${ex.id}",
                     workoutId = workout.id,
@@ -345,11 +321,19 @@ class WeightMemory(
         }
 }
 
-/** "80×10 · 80×10 · 85×8" (bodyweight sets show just the reps). */
-fun Performance.summary(): String = sets.joinToString(" · ") { s ->
+/** A session's top set: the heaviest (then most reps), or for a [hold] the longest (then heaviest). */
+internal fun topSet(sets: List<WorkoutSet>, hold: Boolean): WorkoutSet? =
+    if (hold) sets.maxWithOrNull(compareBy<WorkoutSet>({ it.reps ?: -1 }, { it.weight ?: -1.0 }))
+    else sets.maxWithOrNull(compareBy<WorkoutSet>({ it.weight ?: -1.0 }, { it.reps ?: -1 }))
+
+/** "80×10 · 80×10 · 85×8" (bodyweight sets show just the reps); a [hold]'s as "20 s" or "5 kg 20 s". */
+fun Performance.summary(hold: Boolean = false): String = sets.joinToString(" · ") { s ->
+    val kg = s.weight?.takeIf { it > 0 }
     when {
-        s.weight != null && s.reps != null -> "${formatWeight(s.weight)}×${s.reps}"
-        s.weight != null -> "${formatWeight(s.weight)} kg"
+        hold && kg != null -> "${formatWeight(kg)} kg ${s.reps ?: 0} s"
+        hold -> "${s.reps ?: 0} s"
+        kg != null && s.reps != null -> "${formatWeight(kg)}×${s.reps}"
+        kg != null -> "${formatWeight(kg)} kg"
         else -> "${s.reps ?: 0} reps"
     }
 }

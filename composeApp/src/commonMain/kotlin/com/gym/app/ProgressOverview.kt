@@ -12,8 +12,8 @@ import kotlinx.datetime.TimeZone
 fun setLabel(weight: Double?, reps: Int?, hold: Boolean): String = when {
     hold && weight != null && weight > 0 -> "${formatWeight(weight)} kg · ${reps ?: 0} s"
     hold -> "${reps ?: 0} s"
-    weight != null && reps != null -> "${formatWeight(weight)} × $reps"
-    weight != null -> "${formatWeight(weight)} kg"
+    weight != null && weight > 0 && reps != null -> "${formatWeight(weight)} × $reps"
+    weight != null && weight > 0 -> "${formatWeight(weight)} kg"
     else -> "${reps ?: 0} reps"
 }
 
@@ -48,8 +48,10 @@ fun trend(latest: ProgressPoint, previous: ProgressPoint?): Trend {
     }
 }
 
-/** The number a personal best is about: time for a hold, top weight otherwise. */
-private fun ProgressPoint.bestValue(): Double = if (hold) (topReps ?: 0).toDouble() else topWeight ?: 0.0
+/** The number a personal best is about: seconds for a hold, top weight otherwise; null when it wasn't entered. */
+fun ProgressPoint.bestOrNull(): Double? = if (hold) topReps?.toDouble() else topWeight
+
+private fun ProgressPoint.bestValue(): Double = bestOrNull() ?: 0.0
 
 /** A new best: beats every earlier session on the same setup (the first one doesn't count). */
 fun isPersonalBest(point: ProgressPoint, history: List<ProgressPoint>): Boolean {

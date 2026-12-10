@@ -60,12 +60,12 @@ internal fun PersonLabel(name: String, accent: Color) {
     }
 }
 
-/** "kg" and "reps" over the set boxes, lined up with [SetRow]. */
+/** "kg" and "reps" (a [hold]'s "secs") over the set boxes, lined up with [SetRow]. */
 @Composable
-internal fun SetHeader() {
+internal fun SetHeader(hold: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.width(14.dp))
-        listOf("kg" to 1.25f, "reps" to 1f).forEach { (label, weight) ->
+        listOf("kg" to 1.25f, (if (hold) "secs" else "reps") to 1f).forEach { (label, weight) ->
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
@@ -79,7 +79,7 @@ internal fun SetHeader() {
 }
 
 @Composable
-internal fun SetRow(set: WorkoutSet, person: String, accent: Color, onChange: (WorkoutSet) -> Unit) {
+internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolean = false, onChange: (WorkoutSet) -> Unit) {
     // U11: TalkBack reads e.g. "Chris, set 2, weight in kilos, 80".
     val who = "$person, set ${set.order + 1}"
     val haptics = LocalHapticFeedback.current
@@ -102,8 +102,8 @@ internal fun SetRow(set: WorkoutSet, person: String, accent: Color, onChange: (W
         NumberField(
             value = set.reps?.toString().orEmpty(),
             onValueChange = { onChange(set.copy(reps = it.toIntOrNull())) },
-            placeholder = "reps",
-            label = "$who, reps",
+            placeholder = if (hold) "secs" else "reps",
+            label = if (hold) "$who, seconds held" else "$who, reps",
             decimal = false,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1f),

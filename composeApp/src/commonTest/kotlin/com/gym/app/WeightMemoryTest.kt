@@ -350,4 +350,47 @@ class WeightMemoryTest {
         assertEquals(32.5, nextWeight(30.0))
         assertEquals(55.0, nextWeight(50.0))
     }
+
+    // ---- holds (reps are seconds) ----
+
+    private fun plank(id: String = "ex1") = WorkoutExercise(id, "Plank", 3, 30, hold = true)
+
+    @Test
+    fun aHoldsTopSetIsTheLongestNotTheHeaviest() {
+        val w = workout(plank())
+        val r = memory().finish(w, listOf(set(0, 10.0, 20, done = true), set(1, null, 60, done = true)), now = 1)
+        assertEquals(60, r.progress.single().topReps)
+        assertEquals(60.0, r.memory.getValue(chris).best["plank~hold@home"], "a hold's best is its time")
+    }
+
+    @Test
+    fun aLongerHoldWithoutWeightIsAPersonalBest() {
+        val m = memory(chris to LastWeights(best = mapOf("plank~hold@home" to 45.0)))
+        val r = m.finish(workout(plank()), listOf(set(0, null, 50, done = true)), now = 1)
+        assertEquals(listOf("Plank"), r.prs[chris])
+        val shorter = m.finish(workout(plank()), listOf(set(0, null, 40, done = true)), now = 1)
+        assertTrue(shorter.prs.isEmpty())
+    }
+
+    @Test
+    fun refinishCountsAHoldsBestByTime() {
+        val earlier = ProgressPoint(id = "old", workoutId = "w0", uid = chris, exercise = "Plank", setupKey = "plank~hold@home", hold = true, at = 0, topReps = 45)
+        val w = workout(plank()).copy(finishedAt = 100)
+        val r = memory().refinish(w, listOf(set(0, null, 50, done = true)), listOf(earlier))
+        assertEquals(listOf("Plank"), r.prs[chris])
+        assertEquals(50.0, r.memory.getValue(chris).best["plank~hold@home"])
+    }
+
+    @Test
+    fun noHeavierWeightIsSuggestedForAHold() {
+        val m = memory(chris to LastWeights(last = mapOf("plank~hold@home" to Performance(List(3) { SetRecord(10.0, 30) }))))
+        assertNull(m.suggestion(chris, workout(plank()), plank()))
+    }
+
+    @Test
+    fun holdsReadInSeconds() {
+        assertEquals("30 s · 5 kg 40 s", Performance(listOf(SetRecord(null, 30), SetRecord(5.0, 40))).summary(hold = true))
+        assertEquals("20 reps", Performance(listOf(SetRecord(0.0, 20))).summary(), "no weight entered as 0 reads as just reps")
+        assertEquals("20 reps", setLabel(0.0, 20, false))
+    }
 }

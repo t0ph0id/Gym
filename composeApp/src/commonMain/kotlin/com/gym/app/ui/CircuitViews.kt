@@ -219,7 +219,7 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
                         appName = platform.healthAppName,
                         sessions = sessions,
                         allowed = healthAllowed,
-                        since = healthWindow!!.first,
+                        since = healthWindow.first,
                         onConnect = { scope.launch { load(ask = true) } },
                         onPick = { onSave(it.minutes, it.stats) },
                     )

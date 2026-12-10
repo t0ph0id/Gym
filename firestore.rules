@@ -15,6 +15,14 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/partnerships/$(pid)).data.members;
     }
 
+    // For writes: membership as it will be once this write (or the whole batch) is done. A new
+    // pair, its home gym and its invite code are created in one batch, so the pair only exists
+    // "after"; for any other write it's the same as isMember.
+    function isMemberAfter(pid) {
+      return signedIn()
+        && request.auth.uid in getAfter(/databases/$(database)/documents/partnerships/$(pid)).data.members;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -23,7 +31,10 @@ service cloud.firestore {
     // Only members of a pair can create or retire its code.
     match /invites/{code} {
       allow get: if signedIn();
-      allow create: if isMember(request.resource.data.partnershipId);
+      // isMember: leaving hands the one who stays a fresh code in the same batch that removes you.
+      // isMemberAfter: a new pair's code is created in the same batch as the pair.
+      allow create: if isMember(request.resource.data.partnershipId)
+        || isMemberAfter(request.resource.data.partnershipId);
       allow delete: if isMember(resource.data.partnershipId);
     }
 
@@ -49,7 +60,8 @@ service cloud.firestore {
 
       // Plans, workouts, sets, last weights: both partners have full access.
       match /{document=**} {
-        allow read, write: if isMember(pid);
+        allow read: if isMember(pid);
+        allow write: if isMemberAfter(pid);
       }
     }
   }
