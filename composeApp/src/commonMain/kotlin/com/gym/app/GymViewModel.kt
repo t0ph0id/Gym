@@ -728,6 +728,14 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         back()
     }
 
+    /** Saves everything as a JSON file through the share sheet (to Files, Drive, email…). */
+    fun exportData(platform: AppPlatform) = busyTask {
+        val pid = currentPid.takeIf { it.isNotEmpty() } ?: return@busyTask
+        val now = nowMillis()
+        val data = repo.exportAll(pid, now)
+        platform.shareFile(exportFileName(now), "application/json", data.toJson().encodeToByteArray())
+    }
+
     override fun onCleared() {
         recipes.close()
     }

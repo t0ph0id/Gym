@@ -49,6 +49,9 @@ interface AppPlatform {
     /** Opens the system share sheet (e.g. to send the pair code). */
     fun shareText(text: String)
 
+    /** Opens the share sheet with a file (e.g. the data export), to save or send it. */
+    fun shareFile(fileName: String, mimeType: String, bytes: ByteArray)
+
     /** Small settings kept on this phone only (e.g. light/dark). null removes. */
     fun loadSetting(key: String): String?
     fun saveSetting(key: String, value: String?)

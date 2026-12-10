@@ -126,6 +126,30 @@ class Client:
     def delete(self, path):
         return self._call("DELETE", path)
 
+    def commit(self, *writes):
+        """Several writes in one batch, all or nothing (like db.batch() in the app). Each write is
+        ("set", path, data), ("update", path, data) or ("delete", path)."""
+        name = lambda path: f"projects/{PROJECT}/databases/(default)/documents/{path}"
+        body = []
+        for w in writes:
+            if w[0] == "delete":
+                body.append({"delete": name(w[1])})
+            else:
+                op = {"update": {"name": name(w[1]), "fields": {k: enc(v) for k, v in w[2].items()}}}
+                if w[0] == "update":
+                    op["updateMask"] = {"fieldPaths": list(w[2])}
+                    op["currentDocument"] = {"exists": True}
+                body.append(op)
+        req = urllib.request.Request(
+            f"{self.base}:commit", method="POST", data=json.dumps({"writes": body}).encode(),
+            headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {self.auth}"} if self.auth else {})},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
 
 # ---------------------------------------------------------------- tests
 
@@ -194,6 +218,50 @@ def creating_a_pair(c):
     c.expect(OK, c.stranger.set("partnerships/p2", {"id": "p2", "members": [STRANGER], "names": {}}), "start own pair")
     c.expect(DENIED, c.stranger.set("partnerships/p3", {"id": "p3", "members": [STRANGER, ME], "names": {}}),
              "start a pair that includes someone else")
+
+
+@test
+def creating_a_pair_in_one_batch(c):
+    # What the app does (GymRepository.preparePartnership): pair, home gym, invite and profile together.
+    c.seed()
+    c.expect(OK, c.stranger.commit(
+        ("set", "partnerships/p2", {"id": "p2", "code": "NEW234", "members": [STRANGER], "names": {STRANGER: "S"}}),
+        ("set", "partnerships/p2/gyms/home", {"id": "home", "name": "Our gym"}),
+        ("set", "invites/NEW234", {"partnershipId": "p2"}),
+        ("set", f"users/{STRANGER}", {"uid": STRANGER, "name": "S", "partnershipId": "p2"}),
+    ), "create pair, gym, code and profile in one batch")
+    c.expect(DENIED, c.stranger.commit(
+        ("set", "partnerships/p3", {"id": "p3", "members": [STRANGER, ME], "names": {}}),
+        ("set", "invites/BAD234", {"partnershipId": "p3"}),
+    ), "batch-create a pair that includes someone else")
+
+
+@test
+def leaving_in_one_batch(c):
+    # What the app does (GymRepository.leavePartnership): retire the code, give the one who stays a
+    # new one, and remove yourself, in one batch.
+    c.seed()
+    c.expect(OK, c.partner.commit(
+        ("delete", f"invites/{CODE}"),
+        ("set", "invites/NEW234", {"partnershipId": PID}),
+        ("update", f"partnerships/{PID}", {"members": [ME], "code": "NEW234", "names": {ME: "Chris"}}),
+    ), "leave with a fresh code for the partner")
+    c.expect(DENIED, c.partner.get(f"partnerships/{PID}/workouts/w1"), "former partner reads workouts")
+
+
+@test
+def no_sneaking_in_with_a_batch(c):
+    # Membership "after the batch" must not let a stranger add themselves and write in one go.
+    c.seed()
+    c.expect(DENIED, c.stranger.commit(
+        ("update", f"partnerships/{PID}", {"members": [ME, PARTNER, STRANGER]}),
+        ("set", f"partnerships/{PID}/workouts/w9", {"name": "x"}),
+    ), "join a full pair and write a workout in one batch")
+    c.seed(members=(ME,))
+    c.expect(DENIED, c.stranger.commit(
+        ("update", f"partnerships/{PID}", {"members": [ME, STRANGER], "names": {ME: "Chris", STRANGER: "S"}}),
+        ("update", f"partnerships/{PID}", {"code": "MINE23"}),
+    ), "join and change the code in one batch")
 
 
 @test

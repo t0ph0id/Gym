@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -198,6 +199,16 @@ fun SettingsScreen(vm: GymViewModel) {
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { vm.navigate(Screen.Gyms) },
+                )
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                ListItem(
+                    headlineContent = { Text("Export my data") },
+                    supportingContent = { Text("A backup file of your plans, workouts, weights and progress, to save in Files or Drive") },
+                    leadingContent = { Icon(Icons.Default.Download, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { vm.exportData(platform) },
                 )
             }
 

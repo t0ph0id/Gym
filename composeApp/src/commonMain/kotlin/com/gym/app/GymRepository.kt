@@ -435,6 +435,24 @@ class GymRepository {
         pairRef(pid).updateFields { "names.$uid" to name }
     }
 
+    /** Everything the pair has, for "Export my data" (server when online, else this phone's copy). */
+    suspend fun exportAll(pid: String, now: Long): GymExport {
+        val pair = pairRef(pid).get().let { if (it.exists) it.data<Partnership>() else null }
+        val workouts = workoutsRef(pid).get().documents.map { it.data<Workout>() }.sortedByDescending { it.startedAt }
+        return GymExport(
+            exportedAt = now,
+            pair = pair,
+            gyms = gymsRef(pid).get().documents.map { it.data<GymLocation>() },
+            plans = plansRef(pid).get().documents.map { it.data<Plan>() }.sortedBy { it.name.lowercase() },
+            workouts = workouts.map { w -> WorkoutExport(w, getSets(pid, w.id).sortedWith(compareBy({ it.exerciseId }, { it.uid }, { it.order }))) },
+            customExercises = customExercisesRef(pid).get().documents.map { it.data<CustomExercise>() },
+            lastWeights = getLastWeights(pid),
+            machineNotes = notesRef(pid).get().documents.associate { it.id to it.data<MachineNotes>().notes },
+            progress = getProgress(pid).sortedBy { it.at },
+            recipes = recipesRef(pid).get().documents.map { it.data<Recipe>() }.sortedByDescending { it.addedAt },
+        )
+    }
+
     /** Deletes the workout with its sets and progress records. */
     suspend fun deleteWorkout(pid: String, wid: String) {
         val batch = db.batch()

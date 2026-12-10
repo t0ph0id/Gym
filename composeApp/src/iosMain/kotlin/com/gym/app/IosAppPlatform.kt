@@ -17,6 +17,10 @@ import platform.AudioToolbox.kSystemSoundID_Vibrate
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSData
+import platform.Foundation.writeToURL
+import platform.Foundation.create
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerFilter
@@ -195,6 +199,17 @@ class IosAppPlatform : AppPlatform {
 
     override fun keepScreenOn(on: Boolean) {
         UIApplication.sharedApplication.idleTimerDisabled = on
+    }
+
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+    override fun shareFile(fileName: String, mimeType: String, bytes: ByteArray) {
+        val top = topController() ?: return
+        val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + fileName)
+        val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
+        if (!data.writeToURL(url, atomically = true)) return
+        val sheet = UIActivityViewController(activityItems = listOf(url), applicationActivities = null)
+        sheet.popoverPresentationController?.sourceView = top.view // needed on iPad
+        top.presentViewController(sheet, animated = true, completion = null)
     }
 
     override fun shareText(text: String) {

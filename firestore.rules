@@ -58,8 +58,10 @@ service cloud.firestore {
             && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]))
       );
 
-      // Plans, workouts, sets, last weights: both partners have full access.
-      match /{document=**} {
+      // Plans, workouts, sets, last weights: both partners have full access. At least one level
+      // below the pair ({collection}/...), so the pair document itself only follows the rules above
+      // (otherwise "member after this write" would let anyone add themselves).
+      match /{collection}/{document=**} {
         allow read: if isMember(pid);
         allow write: if isMemberAfter(pid);
       }

@@ -267,6 +267,19 @@ class AndroidAppPlatform(private val activity: ComponentActivity) : AppPlatform 
         activity.startActivity(Intent.createChooser(send, null))
     }
 
+    override fun shareFile(fileName: String, mimeType: String, bytes: ByteArray) {
+        val dir = File(activity.cacheDir, "exports").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() } // only ever the latest export
+        val file = File(dir, fileName).apply { writeBytes(bytes) }
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).setType(mimeType)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, fileName)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .apply { clipData = android.content.ClipData.newRawUri(fileName, uri) }
+        activity.startActivity(Intent.createChooser(send, null))
+    }
+
     // ---- text shared into the app (Share → Gym) ----
 
     private val shared = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

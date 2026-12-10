@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -343,40 +344,41 @@ private fun ActiveWorkoutCard(
     }
 }
 
+/**
+ * One plan in a single compact row: name and exercises, with Start on the right. Tapping the card
+ * edits it; ⋮ has Edit and Duplicate.
+ */
 @Composable
 private fun PlanCard(plan: Plan, canStart: Boolean, onStart: () -> Unit, onEdit: () -> Unit, onDuplicate: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(plan.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDuplicate) { Icon(Icons.Default.ContentCopy, "Duplicate plan") }
-                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Edit plan") }
-            }
-            Text(
-                if (plan.exercises.isEmpty()) "No exercises"
-                else "${plan.exercises.size} exercises · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            listOfNotNull(
-                plan.warmUp.takeUnless { it.isEmpty }?.let { "Warm-up: ${it.summary()}" },
-                plan.mobility.takeUnless { it.isEmpty }?.let { "Cool-down: ${it.summary()}" },
-            ).takeIf { it.isNotEmpty() }?.let {
+    var menu by remember { mutableStateOf(false) }
+    Card(onClick = onEdit, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(plan.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    it.joinToString("  ·  "),
+                    if (plan.exercises.isEmpty()) "No exercises"
+                    else "${plan.exercises.size} · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.padding(top = 2.dp, end = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                listOfNotNull(
+                    "Warm-up".takeUnless { plan.warmUp.isEmpty },
+                    "Cool-down".takeUnless { plan.mobility.isEmpty },
+                ).takeIf { it.isNotEmpty() }?.let {
+                    Text("+ " + it.joinToString(" & ").lowercase().replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                }
             }
-            Spacer(Modifier.size(12.dp))
-            Button(onClick = onStart, enabled = canStart) {
-                Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Start workout")
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plan options") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
+                }
+            }
+            FilledIconButton(onClick = onStart, enabled = canStart, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Default.PlayArrow, "Start ${plan.name}")
             }
         }
     }

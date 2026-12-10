@@ -30,7 +30,7 @@ You can also train on your own ("Just me") while staying paired.
 2. Partner A taps **Start a new pair**, and the app shows a code.
 3. Partner B enters that code (or taps **Share** to send it) and taps **Join my partner**.
 4. Either of you creates plans, such as "Push day" with exercises and target sets × reps.
-5. **Start workout** asks who's training. **Both of us** creates the sets for both of you; **Just me**
+5. **Start** (the ▶ button on a plan; tap the plan itself to edit it, ⋮ to duplicate) asks who's training. **Both of us** creates the sets for both of you; **Just me**
    creates only yours, and your partner can join later (Join on their home screen, or add them from the
    workout menu). Weights are pre-filled from last time. Each exercise card has a column per person,
    and either phone can edit either column. A partner's finished Just me workouts stay out of your
@@ -47,7 +47,9 @@ You can also train on your own ("Just me") while staying paired.
    for bodyweight exercises). The top bar shows the time so far and how many exercises are done.
 8. **Settings** (home **⋮**) is where you change your name, see your partner or pair code, leave
    the pair, manage gyms, set the rest timer and sign out. Signing out also wipes the workout data
-   stored on the phone.
+   stored on the phone. **Export my data** saves everything the pair has (plans, workouts with every
+   set, remembered weights, notes, progress, gyms, your own exercises and recipes, but not exercise
+   photos) as one JSON file, `gym-backup-<date>.json`, through the share sheet (Files, Drive, email).
 9. **Machine notes:** tap **Add note** under a name in a workout to save settings such as "seat 4,
    back pad 2". Notes are kept per person, exercise, gym and machine brand, and show every time.
 10. **Rest timer:** ticking a set off starts a countdown bar at the bottom (−15s, +15s, Skip). The
@@ -145,20 +147,23 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 139 unit tests. They cover the weight memory, personal bests, progress records, machine
+There are 152 unit tests. They cover the weight memory, personal bests, progress records, machine
 notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
 at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
 weight/reps prompt, plan suggestions (focus, partner muscles, resting), muscle balance, the Progress overview,
 automatic workout names, number parsing, ids and invite codes, the exercise catalogue (no
 duplicates, every photo has instructions, photo links pinned), renaming your own exercises, the
-chart values, History calendar, search and partner position, and reading link previews.
+chart values, History calendar, search and partner position, reading link previews, holds (top set,
+bests and labels by time) and the data export.
 
 ### Testing the security rules
 
 `tools/rules_test.py` checks `firestore.rules` against Google's local Firestore emulator, so a change
 to the rules can't quietly open your data to others. It plays you, your partner, a stranger, someone
 joining with a code, an anonymous sign-in and nobody signed in, and checks who can read or change
-what: profiles, invite codes, joining and leaving a pair, and everything inside it. Python's standard
+what: profiles, invite codes, joining and leaving a pair, and everything inside it. It also sends
+the same batched writes the app does (creating a pair with its gym and code, leaving with a fresh
+code) and checks a stranger can't add themselves and write in one batch. Python's standard
 library is all it needs.
 
 ```bash
