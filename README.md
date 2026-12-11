@@ -56,8 +56,13 @@ You can also train on your own ("Just me") while staying paired.
     phone buzzes when it reaches zero. The length is set in Settings and can be switched off. With the
     app in the background or the phone locked, a countdown notification shows and the phone still
     buzzes on time. Allow notifications when asked, the first time a rest starts.
-11. **Repeat:** **⋮ → Repeat this workout** on a past workout (open it from History) starts a new
-    workout with the same exercises, machine brands and types.
+11. **Your days (Quick start):** once you have history, **Quick start** lists your usual days
+    ("Back & Biceps · 13 days ago"), the one done longest ago first, plus **Empty workout**. A day
+    starts with what you did the last time you did it: same exercises, grips, types and machine
+    brands, at that gym (you can change it), with the same warm-up and cool-down moves but not last
+    time's minutes or watch figures. Workouts count as the same day by name, whatever the order or
+    spelling of "and" ("Back and biceps" = "Back & Biceps"). **⋮ → Repeat this workout** on any past
+    workout (open it from History) does the same for that one workout.
 12. **Summary and progress:** a finished workout opens read-only with a summary for each person
     (sets done, volume, and 🏆 new bests: a top set heavier than ever before on that setup). **Edit**
     unlocks it for corrections; charts, bests and remembered weights are recalculated. A quick workout
@@ -147,7 +152,7 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 152 unit tests. They cover the weight memory, personal bests, progress records, machine
+There are 156 unit tests. They cover the weight memory, personal bests, progress records, machine
 notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
 at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
 weight/reps prompt, plan suggestions (focus, partner muscles, resting), muscle balance, the Progress overview,

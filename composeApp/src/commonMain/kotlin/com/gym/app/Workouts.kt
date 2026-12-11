@@ -1,5 +1,8 @@
 package com.gym.app
 
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+
 /**
  * A fresh copy of [source] to do again: same name and exercises (with their machine brand and
  * one side / hold type), new ids, nothing ticked. Brands the chosen gym doesn't have are dropped, and
@@ -27,10 +30,50 @@ fun repeatOf(
             )
         },
         startedAt = now,
-        warmUp = source.warmUp,
-        mobility = source.mobility,
+        // Same moves and rounds; last time's minutes and watch figures are that day's, not this one's.
+        warmUp = source.warmUp.copy(minutes = emptyMap(), health = emptyMap()),
+        mobility = source.mobility.copy(minutes = emptyMap(), health = emptyMap()),
         people = people,
     )
+
+/**
+ * One of your usual workouts ("Back & Biceps"), from History: the [last] time you did it, how many
+ * calendar days ago, and how often it's in the loaded history.
+ */
+data class TrainingDay(val name: String, val last: Workout, val daysAgo: Int, val times: Int)
+
+/**
+ * What makes two workouts the same kind of day: their names' parts, in any order and spelling of
+ * "and" ("Back and biceps" = "Back & Biceps", "Chest/triceps" = "Chest & Triceps").
+ */
+fun dayKey(name: String): String =
+    name.lowercase().replace(" and ", "&").split('&', '/', '+', ',')
+        .map { it.trim() }.filter { it.isNotEmpty() }.sorted().joinToString("&")
+
+/**
+ * [member]'s usual days from finished [workouts], the one done longest ago first (that's usually
+ * next). Each starts from the last time it was done. Workouts still called "Workout" or without
+ * exercises (cardio only) aren't a kind of day.
+ */
+fun yourDays(workouts: List<Workout>, member: String, now: Long, tz: TimeZone = TimeZone.currentSystemDefault()): List<TrainingDay> {
+    val today = localDate(now, tz)
+    return workouts
+        .filter { it.finishedAt != null && it.includes(member) && it.exercises.isNotEmpty() && it.name.trim() != DEFAULT_WORKOUT_NAME }
+        .groupBy { dayKey(it.name) }
+        .filterKeys { it.isNotEmpty() }
+        .map { (_, list) ->
+            val last = list.maxBy { it.startedAt }
+            TrainingDay(last.name.trim(), last, localDate(last.startedAt, tz).daysUntil(today), list.size)
+        }
+        .sortedWith(compareByDescending<TrainingDay> { it.daysAgo }.thenBy { it.name.lowercase() })
+}
+
+/** "today", "yesterday", "9 days ago". */
+fun daysAgoLabel(days: Int): String = when (days) {
+    0 -> "today"
+    1 -> "yesterday"
+    else -> "$days days ago"
+}
 
 /**
  * What a set is missing as it's ticked off, with the values to offer from its nearest set before

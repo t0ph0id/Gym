@@ -54,8 +54,8 @@ class WorkoutsTest {
     @Test
     fun repeatKeepsWarmUpAndMobility() {
         val w = repeat("home", GymLocation("home", "Evo Wiedikon"))
-        assertEquals(source.warmUp, w.warmUp)
-        assertEquals(source.mobility, w.mobility)
+        assertEquals(source.warmUp.exercises, w.warmUp.exercises)
+        assertEquals(source.mobility.copy(minutes = emptyMap(), health = emptyMap()), w.mobility)
         assertEquals("2 moves · 3 rounds", w.mobility.summary())
         assertEquals("2 moves", w.warmUp.summary())
     }
@@ -237,5 +237,65 @@ class CardioMatchTest {
         // Rowing at the end, but rowing is only in the warm-up.
         val m = matchCardio(workout, sets, listOf(session("Rowing machine", 62, 67)), now = 80 * min)
         assertEquals(listOf(true to "Rowing machine"), m.fills.map { it.warmUp to it.move })
+    }
+
+    // ---- your days ----
+
+    private val day = 86_400_000L
+    private val utc = kotlinx.datetime.TimeZone.UTC
+    private val now = 20 * day + 12 * 3_600_000L // day 20, noon UTC
+
+    private fun done(name: String, onDay: Int, people: List<String> = emptyList(), vararg exercises: String) = Workout(
+        id = "$name-$onDay", name = name, startedAt = onDay * day + 10 * 3_600_000L, finishedAt = onDay * day + 11 * 3_600_000L,
+        exercises = (exercises.ifEmpty { arrayOf("Lat pulldown") }).mapIndexed { i, n -> WorkoutExercise(id = "e$i", name = n) }, people = people,
+    )
+
+    @Test
+    fun yourDaysMatchesSpellingsAndStartsFromTheLastTime() {
+        val days = yourDays(
+            listOf(
+                done("Back and biceps", 8, emptyList(), "Lat pulldown"),
+                done("Back & Biceps", 19, emptyList(), "Seated cable row", "Cable curl"),
+                done("Chest/triceps", 6),
+                done("Chest & Triceps", 11),
+                done("Shoulders", 10),
+            ),
+            "me", now, utc,
+        )
+        assertEquals(listOf("Shoulders", "Chest & Triceps", "Back & Biceps"), days.map { it.name }, "longest ago first")
+        assertEquals(listOf(10, 9, 1), days.map { it.daysAgo })
+        val back = days.last()
+        assertEquals(2, back.times)
+        assertEquals(listOf("Seated cable row", "Cable curl"), back.last.exercises.map { it.name })
+    }
+
+    @Test
+    fun yourDaysLeavesOutOthersRunningAndUnnamedWorkouts() {
+        val days = yourDays(
+            listOf(
+                done("Legs", 15, people = listOf("partner")), // their Just me workout
+                done("Workout", 14),                          // never named
+                done("Cardio", 13).copy(exercises = emptyList()),
+                done("Shoulders", 12).copy(finishedAt = null), // still running
+                done("Legs & Glutes", 18, people = listOf("me")),
+            ),
+            "me", now, utc,
+        )
+        assertEquals(listOf("Legs & Glutes"), days.map { it.name })
+    }
+
+    @Test
+    fun daysAgoReadsNaturally() {
+        assertEquals(listOf("today", "yesterday", "9 days ago"), listOf(0, 1, 9).map(::daysAgoLabel))
+        assertEquals(dayKey("Legs / Shoulders"), dayKey("shoulders & legs"))
+    }
+
+    @Test
+    fun repeatingStartsWithoutLastTimesMinutesOrWatchData() {
+        val warm = Circuit(listOf("Rowing machine")).withMinutes("Rowing machine", 5, HealthStats(kcal = 40, uid = "me"))
+        val w = repeatOf(Workout(id = "a", name = "Back", warmUp = warm), "b", "home", null, 0) { "x" }
+        assertEquals(listOf("Rowing machine"), w.warmUp.exercises)
+        assertEquals(null, w.warmUp.minutesFor("Rowing machine"))
+        assertEquals(null, w.warmUp.healthFor("Rowing machine"))
     }
 }

@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.yourDays
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,9 @@ fun HomeScreen(vm: GymViewModel) {
     val recipesUi = rememberRecipesUi(vm)
     var menuOpen by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
+    var choosingDay by remember { mutableStateOf(false) }
+    // Your usual days, from History (Quick start offers them).
+    val days = remember(workouts, vm.uid) { yourDays(workouts, vm.uid, nowMillis()) }
     var query by rememberSaveable { mutableStateOf("") }
     var gymFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val gyms by vm.gyms.list.collectAsState()
@@ -176,7 +180,10 @@ fun HomeScreen(vm: GymViewModel) {
                 // Ways to start, side by side so the plans show without scrolling.
                 item(key = "actions") {
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionTile(Icons.Default.Bolt, "Quick start", "No plan", enabled = active == null, modifier = Modifier.weight(1f)) { start(null) }
+                        ActionTile(
+                            Icons.Default.Bolt, "Quick start", if (days.isEmpty()) "No plan" else "Your days",
+                            enabled = active == null, modifier = Modifier.weight(1f),
+                        ) { if (days.isEmpty()) start(null) else choosingDay = true }
                         ActionTile(Icons.Default.Lightbulb, "Suggest", "For today", modifier = Modifier.weight(1f)) { suggesting = true }
                     }
                 }
@@ -252,6 +259,14 @@ fun HomeScreen(vm: GymViewModel) {
     RecipesDialogs(vm, recipesUi, recipes)
 
     starter.Dialogs()
+    if (choosingDay) {
+        YourDaysDialog(
+            days = days,
+            onDay = { choosingDay = false; starter.repeat(it.last) },
+            onEmpty = { choosingDay = false; start(null) },
+            onDismiss = { choosingDay = false },
+        )
+    }
     if (suggesting) SuggestPlanDialog(vm, hasHistory = history.isNotEmpty()) { suggesting = false }
 
 }
