@@ -143,6 +143,48 @@ def gyms():
     return {gid: g.get("name", gid) for gid, g in coll("gyms")}
 
 
+# ---------------------------------------------------------------- linked machines (as Models.kt: withLinks)
+
+FREE_WEIGHTS = {"Barbell", "Dumbbell", "Kettlebell", "Bodyweight"}
+
+
+def machine_links():
+    _, p = pair()
+    return p.get("machineLinks", {}) or {}
+
+
+def group_of(setup, links):
+    """A setup's link group; a link without a brand ("exercise@gym") also covers that gym's branded setups."""
+    if setup in links:
+        return links[setup]
+    parts = setup.split("@")
+    return links.get(parts[0] + "@" + parts[1]) if len(parts) > 2 else None
+
+
+def is_free_weight(exercise, own_equipment):
+    k = key(exercise)
+    eq = CATALOG[k][1] if k in CATALOG else own_equipment.get(k)
+    return eq in FREE_WEIGHTS
+
+
+def setup_of(p):
+    return p.get("setupKey") or "@".join(x for x in [key(p.get("exercise")), p.get("gymId"),
+                                                     key(p.get("brand")) or None] if x)
+
+
+def machine_of(p, links, own_equipment, gym_names):
+    """(group key, label): linked setups count as one machine, free weights as one at every gym."""
+    setup = setup_of(p)
+    if is_free_weight(p.get("exercise"), own_equipment):
+        return setup.split("@")[0] + "@any", "free weight, any gym"
+    group = group_of(setup, links)
+    if not group:
+        return setup, None
+    members = [k for k, v in links.items() if v == group] + [setup]
+    gyms_in = sorted({gym_names.get(k.split("@")[1], k.split("@")[1]) for k in members if "@" in k})
+    return group, "linked: " + " + ".join(gyms_in)
+
+
 def custom_muscles():
     return {key(c.get("name")): c.get("muscle", "Other") for _, c in coll("exercises")}
 
@@ -401,8 +443,19 @@ def t_exercise_history(args):
     points.sort(key=lambda p: p.get("at", 0))
     if not points:
         raise UserError(f"No logged sets for an exercise matching {args.get('exercise')!r}.")
+    links = machine_links()
+    own_eq = {key(c.get("name")): c.get("equipment") for _, c in coll("exercises")}
+    machines = [machine_of(p, links, own_eq, g) for p in points]
+    # Best top set per machine (linked setups and free weights merged), as the app's progress shows it.
+    best = {}
+    for p, (mk, label) in zip(points, machines):
+        score = (p.get("topWeight") or 0, p.get("topReps") or 0)
+        if label and (mk not in best or score > best[mk][0]):
+            best[mk] = (score, p.get("exercise"), label, day(p.get("at")))
     return {
         "matches": sorted({p.get("exercise") for p in points}),
+        "linked_bests": [{"exercise": ex, "machine": label, "top": f"{sc[0]:g}x{sc[1]}", "date": d}
+                         for sc, ex, label, d in best.values()],
         "history": [
             {
                 "date": day(p.get("at")),
@@ -414,10 +467,11 @@ def t_exercise_history(args):
                 "top": (f"{p['topWeight']:g} kg for {p.get('topReps')} s" if p.get("hold") and p.get("topWeight")
                         else f"{p.get('topReps')} s" if p.get("hold")
                         else f"{p['topWeight']:g}x{p.get('topReps')}" if p.get("topWeight") is not None else f"{p.get('topReps')} reps"),
+                **({"machine": m[1]} if m[1] else {}),
                 "sets": p.get("sets"),
                 "volume_kg": round(p.get("volume", 0)),
             }
-            for p in points
+            for p, m in zip(points, machines)
         ],
     }
 
@@ -511,7 +565,9 @@ TOOLS = [
     ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds.",
      {"id": {"type": "string", "description": "Workout id from list_workouts"}}, t_get_workout),
     ("exercise_history", "Progress of one exercise over time: top set, sets and volume per workout, per setup "
-     "(gym, machine brand). Name matching is case-insensitive and partial.",
+     "(gym, machine brand). machine: set when the setup is linked to the same machine at another gym, or is a "
+     "free weight (same at any gym); compare those across gyms, others only within one gym. linked_bests: best top "
+     "set per linked machine. Name matching is case-insensitive and partial.",
      {"exercise": {"type": "string"}, "person": PERSON, "since": {"type": "string", "description": "YYYY-MM-DD"}},
      t_exercise_history),
     ("training_balance", "Sets per muscle group over a period (each set counts half for muscles it also works, e.g. rows for biceps) (default the last 56 days), with when each muscle was "
