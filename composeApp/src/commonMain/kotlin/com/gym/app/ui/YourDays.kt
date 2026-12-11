@@ -53,7 +53,7 @@ fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDa
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    t("Your days, in the order Suggest would pick them: least trained and rested first. Pick where you are, and it starts with what you did there last time."),
+                    t("Least trained and rested first. Pick your gym and it loads what you did there last time."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -111,7 +111,7 @@ fun positionOf(member: String, workout: Workout, sets: List<WorkoutSet>, now: Lo
  */
 fun weekLabels(weeks: List<CalendarWeek>): List<Pair<String, String?>> = weeks.mapIndexed { i, w ->
     val day = w.monday.toString().takeLast(2).trimStart('0')
-    val month = w.monday.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
+    val month = monthShort(w.monday.month)
     day to month.takeIf { i == 0 || weeks[i - 1].monday.month != w.monday.month }
 }
 

@@ -66,8 +66,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "M T W T F S S" to "L M X J V S D",
 
     // Your days, starting a workout
-    "Your days, in the order Suggest would pick them: least trained and rested first. Pick where you are, and it starts with what you did there last time." to
-        "Tus días, en el orden en que los elegiría Sugerir: primero lo menos entrenado y descansado. Elige dónde estás y empieza con lo que hiciste allí la última vez.",
+    "Least trained and rested first. Pick your gym and it loads what you did there last time." to "Primero lo menos entrenado y descansado. Elige el gimnasio y se carga lo que hiciste allí la última vez.",
     "Empty workout" to "Entrenamiento vacío",
     "least trained" to "lo menos entrenado",
     "{0} trained {1}" to "{0}: entrenado {1}",
@@ -108,7 +107,9 @@ internal val SPANISH: Map<String, String> = mapOf(
         "Empieza al marcar una serie; el móvil vibra cuando toca la siguiente.",
     "Appearance" to "Apariencia",
     "Just for this phone." to "Solo para este móvil.",
-    "Phone setting" to "Ajuste del móvil",
+    "Phone setting" to "Del móvil",
+    "avg {0} bpm" to "media {0} ppm",
+    "max {0}" to "máx {0}",
     "Light" to "Claro",
     "Dark" to "Oscuro",
     "Language" to "Idioma",

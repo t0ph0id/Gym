@@ -48,3 +48,14 @@ fun tn(n: Int, one: String, many: String): String = t(if (n == 1) one else many,
 
 /** A muscle's name in the app's language ("Back" the muscle is "Espalda", not the button's "Atrás"). */
 fun muscleName(m: Muscle): String = if (m == Muscle.Back) I18n.translate("muscle:Back").let { if (it == "muscle:Back") m.label else it } else t(m.label)
+
+private val DAYS_ES = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+private val MONTHS_ES = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+/** "Fri" / "vie" */
+fun dayShort(d: kotlinx.datetime.DayOfWeek): String =
+    if (I18n.code == "es") DAYS_ES[d.ordinal] else d.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
+
+/** "Dec" / "dic" */
+fun monthShort(m: kotlinx.datetime.Month): String =
+    if (I18n.code == "es") MONTHS_ES[m.ordinal] else m.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)

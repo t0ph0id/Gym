@@ -34,4 +34,21 @@ class I18nTest {
         assertEquals("5 days ago", daysAgoLabel(5))
         assertEquals("3 workouts", tn(3, "1 workout", "{0} workouts"))
     }
+
+    @Test
+    fun datesAndHeartRateFollowTheLanguage() {
+        val stats = HealthStats(kcal = 48, avgBpm = 132, maxBpm = 150)
+        try {
+            I18n.change(Language.Spanish)
+            kotlin.test.assertEquals("vie", dayShort(kotlinx.datetime.DayOfWeek.FRIDAY))
+            kotlin.test.assertEquals("dic", monthShort(kotlinx.datetime.Month.DECEMBER))
+            kotlin.test.assertEquals("48 kcal · media 132 ppm · máx 150", stats.label(withMax = true))
+            I18n.change(Language.English)
+            kotlin.test.assertEquals("Fri", dayShort(kotlinx.datetime.DayOfWeek.FRIDAY))
+            kotlin.test.assertEquals("Dec", monthShort(kotlinx.datetime.Month.DECEMBER))
+            kotlin.test.assertEquals("48 kcal · avg 132 bpm · max 150", stats.label(withMax = true))
+        } finally {
+            I18n.change(Language.System)
+        }
+    }
 }

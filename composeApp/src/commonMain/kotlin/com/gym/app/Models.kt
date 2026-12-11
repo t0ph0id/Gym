@@ -213,8 +213,8 @@ data class HealthStats(
     /** "48 kcal · avg 132 bpm" (max too with [withMax]) */
     fun label(withMax: Boolean = false): String = listOfNotNull(
         kcal?.let { "$it kcal" },
-        avgBpm?.let { "avg $it bpm" },
-        maxBpm?.takeIf { withMax }?.let { "max $it" },
+        avgBpm?.let { t("avg {0} bpm", it) },
+        maxBpm?.takeIf { withMax }?.let { t("max {0}", it) },
     ).joinToString(" · ")
 }
 

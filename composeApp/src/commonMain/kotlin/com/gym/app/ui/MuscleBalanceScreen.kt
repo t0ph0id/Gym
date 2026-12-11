@@ -255,4 +255,4 @@ private fun Bar(fraction: Float, color: Color, height: Int) {
 
 /** "26 Oct" */
 private fun shortDay(date: kotlinx.datetime.LocalDate): String =
-    date.toString().takeLast(2).trimStart('0') + " " + date.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
+    date.toString().takeLast(2).trimStart('0') + " " + com.gym.app.monthShort(date.month)
