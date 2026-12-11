@@ -1,0 +1,3 @@
+/* Permission prompts (English). Keep in step with Info.plist. */
+"NSCameraUsageDescription" = "To take a photo of an exercise or machine you've added.";
+"NSHealthShareUsageDescription" = "To fill in cardio minutes, calories and heart rate from your watch's workouts.";

@@ -1,0 +1,3 @@
+/* Permission prompts (Spanish). */
+"NSCameraUsageDescription" = "Para hacer una foto de un ejercicio o una máquina que has añadido.";
+"NSHealthShareUsageDescription" = "Para rellenar los minutos de cardio, las calorías y el pulso con los entrenamientos de tu reloj.";

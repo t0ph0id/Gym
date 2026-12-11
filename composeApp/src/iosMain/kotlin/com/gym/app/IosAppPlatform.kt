@@ -182,8 +182,8 @@ class IosAppPlatform : AppPlatform {
         val seconds = (endsAt - Clock.System.now().toEpochMilliseconds()) / 1000.0
         if (seconds < 1.0) return
         val content = UNMutableNotificationContent().apply {
-            setTitle("Rest over")
-            setBody("Next set!")
+            setTitle(t("Rest over"))
+            setBody(t("Next set!"))
             setSound(UNNotificationSound.defaultSound)
         }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds, repeats = false)

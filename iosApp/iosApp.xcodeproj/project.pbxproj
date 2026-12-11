@@ -10,6 +10,7 @@
 		DB3EA7D6A9D2D6CA7CFF686B /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35CD3188BE63955685216763 /* iOSApp.swift */; };
 		DD2AE4B7AD93F762746C91E8 /* GoogleSignInBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC1904C13D77422EC790242 /* GoogleSignInBridge.swift */; };
 		D0317420F376B6D550DD3011 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9C951E0F6049D00803F4AB93 /* Assets.xcassets */; };
+		A1B2C3D4E5F6071829304A01 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A02 /* InfoPlist.strings */; };
 		63A4709993AEE0C127F634AB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 42A17EB741CF291FBBE55653 /* FirebaseAuth */; };
 		6D9D159709E15A4A8275CBC8 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = E7D98614934D969A7697EE00 /* FirebaseFirestore */; };
 		CA4CA31CBCF92AB43761AE41 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = DF9E8AC45D159DBB090718EF /* GoogleSignIn */; };
@@ -21,6 +22,8 @@
 		6AC1904C13D77422EC790242 /* GoogleSignInBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignInBridge.swift; sourceTree = "<group>"; };
 		9C951E0F6049D00803F4AB93 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E7492242B9B4886C92A608A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A03 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A04 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,6 +55,7 @@
 				6AC1904C13D77422EC790242 /* GoogleSignInBridge.swift */,
 				9C951E0F6049D00803F4AB93 /* Assets.xcassets */,
 				E7492242B9B4886C92A608A5 /* Info.plist */,
+				A1B2C3D4E5F6071829304A02 /* InfoPlist.strings */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -107,6 +111,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
 				Base,
 			);
 			mainGroup = E0C1FCE8599CFD8B29DA77CF;
@@ -129,6 +134,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D0317420F376B6D550DD3011 /* Assets.xcassets in Resources */,
+				A1B2C3D4E5F6071829304A01 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -186,6 +192,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		A1B2C3D4E5F6071829304A02 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A1B2C3D4E5F6071829304A03 /* en */,
+				A1B2C3D4E5F6071829304A04 /* es */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		887A5C7011C9BCE00F732710 /* Debug */ = {

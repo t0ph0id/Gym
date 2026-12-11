@@ -161,14 +161,14 @@ class UserFacingException(message: String) : Exception(message)
 
 /** Turns Firebase/network exceptions into something a person at the gym can act on. */
 fun friendlyError(e: Throwable): String {
-    if (e is UserFacingException) return e.message.orEmpty()
+    if (e is UserFacingException) return t(e.message.orEmpty()) // already English text; Spanish if there is one
     val msg = (e.message ?: "") + " " + e::class.simpleName
     return when {
         "PERMISSION_DENIED" in msg || "insufficient permissions" in msg ->
-            "You don't have access to that any more. If you changed pairs, restart the app."
+            t("You don't have access to that any more. If you changed pairs, restart the app.")
         "UNAVAILABLE" in msg || "offline" in msg || "from server" in msg || "network" in msg.lowercase() ->
-            "Can't reach the server. Check your connection and try again."
-        else -> "Something went wrong. Please try again."
+            t("Can't reach the server. Check your connection and try again.")
+        else -> t("Something went wrong. Please try again.")
     }
 }
 

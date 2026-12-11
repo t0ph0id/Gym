@@ -273,6 +273,28 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'platfor
 ```
 
 With a free Apple ID the app on the phone expires after 7 days; plug the phone in and Run again.
+
+**Installing on someone else's iPhone by cable (free Apple ID):**
+
+1. On the Mac: `git pull`, check `iosApp/iosApp/GoogleService-Info.plist` is there, and do one
+   simulator build first, so a broken build isn't found with the phone plugged in.
+2. On the iPhone: Settings → Privacy & Security → **Developer Mode** on. It restarts the phone and
+   asks to confirm after the restart. (The switch only shows up once the phone has been plugged
+   into a Mac with Xcode open, so do step 3 first if it's missing.)
+3. Plug it in with a cable, unlock it, and tap **Trust** on "Trust this computer?".
+4. In Xcode: open `iosApp/iosApp.xcodeproj`, target iosApp → Signing & Capabilities → Team: your
+   Personal Team (sign in under Xcode → Settings → Accounts if it isn't listed). Leave the bundle ID
+   as it is: Firebase knows that one.
+5. Pick her iPhone at the top as the run destination and press Run. The first build for a device
+   takes a few minutes.
+6. The first launch fails with "Untrusted Developer": on the iPhone, Settings → General → VPN &
+   Device Management → your Apple ID → **Trust**. Open the app again.
+7. In the app: sign in with her Google account. Apple Health is asked for the first time she taps
+   "Use my Apple Health sessions" on a warm-up or cool-down, or Update on a finished workout's summary; allow it there
+   (iPhone Settings → Health → Data Access can change it later). Language: Settings → Language
+   (it follows the phone by default).
+8. Re-install every 7 days, or the app stops opening; her data is safe in Firebase either way. If
+   that gets tiresome, the paid Apple Developer Program (about CHF 99 a year) allows TestFlight.
 Sharing a link into the app (as on Android) isn't there yet on iPhone: it needs a share extension.
 Use "Add link" on the Recipes tab instead.
 
