@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,14 +57,17 @@ fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDa
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ranked.forEach { r -> key(r.day.name) { DayRow(r) { onDay(r.day) } } }
-                OutlinedButton(onClick = onEmpty, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Empty workout")
-                }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        // In the dialog's buttons, so it shows however long the list is.
+        confirmButton = {
+            TextButton(onClick = onEmpty) {
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Empty workout")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
