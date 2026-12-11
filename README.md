@@ -57,12 +57,13 @@ You can also train on your own ("Just me") while staying paired.
     app in the background or the phone locked, a countdown notification shows and the phone still
     buzzes on time. Allow notifications when asked, the first time a rest starts.
 11. **Your days (Quick start):** once you have history, **Quick start** lists your usual days
-    ("Back & Biceps · 13 days ago"), the one done longest ago first, plus **Empty workout**. A day
-    starts with what you did the last time you did it: same exercises, grips, types and machine
-    brands, at that gym (you can change it), with the same warm-up and cool-down moves but not last
-    time's minutes or watch figures. Workouts count as the same day by name, whatever the order or
-    spelling of "and" ("Back and biceps" = "Back & Biceps"). **⋮ → Repeat this workout** on any past
-    workout (open it from History) does the same for that one workout.
+    ("Back & Biceps · 13 days ago"), the one done longest ago first, plus **Empty workout**. Picking
+    a day asks where you're training first, then who, and starts with what you did the last time
+    you did that day at that gym (or anywhere, if never there): same exercises, grips, types and
+    machine brands, with that gym's weights. Warm-up and cool-down aren't copied, since they depend
+    on what's free that day; your watch's sessions fill them in. Workouts count as the same day by
+    name, whatever the order or spelling of "and" ("Back and biceps" = "Back & Biceps"). **⋮ →
+    Repeat this workout** on any past workout (open it from History) starts that one again.
 12. **Summary and progress:** a finished workout opens read-only with a summary for each person
     (sets done, volume, and 🏆 new bests: a top set heavier than ever before on that setup). **Edit**
     unlocks it for corrections; charts, bests and remembered weights are recalculated. A quick workout

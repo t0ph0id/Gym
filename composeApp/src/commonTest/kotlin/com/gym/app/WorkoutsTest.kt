@@ -54,10 +54,7 @@ class WorkoutsTest {
     @Test
     fun repeatKeepsWarmUpAndMobility() {
         val w = repeat("home", GymLocation("home", "Evo Wiedikon"))
-        assertEquals(source.warmUp.exercises, w.warmUp.exercises)
-        assertEquals(source.mobility.copy(minutes = emptyMap(), health = emptyMap()), w.mobility)
-        assertEquals("2 moves · 3 rounds", w.mobility.summary())
-        assertEquals("2 moves", w.warmUp.summary())
+        assertTrue(w.warmUp.isEmpty && w.mobility.isEmpty, "warm-up and cool-down are whatever's free on the day")
     }
 }
 
@@ -291,11 +288,13 @@ class CardioMatchTest {
     }
 
     @Test
-    fun repeatingStartsWithoutLastTimesMinutesOrWatchData() {
-        val warm = Circuit(listOf("Rowing machine")).withMinutes("Rowing machine", 5, HealthStats(kcal = 40, uid = "me"))
-        val w = repeatOf(Workout(id = "a", name = "Back", warmUp = warm), "b", "home", null, 0) { "x" }
-        assertEquals(listOf("Rowing machine"), w.warmUp.exercises)
-        assertEquals(null, w.warmUp.minutesFor("Rowing machine"))
-        assertEquals(null, w.warmUp.healthFor("Rowing machine"))
+    fun aDayStartsFromTheLastTimeAtTheChosenGym() {
+        val oerlikon = done("Legs", 5, emptyList(), "Leg press", "Hip adduction machine").copy(gymId = "oerlikon")
+        val wiedikon = done("Legs", 12, emptyList(), "Belt squat", "Smith squat").copy(gymId = "wiedikon")
+        val legs = yourDays(listOf(oerlikon, wiedikon), "me", now, utc).single()
+        assertEquals(wiedikon, legs.last)
+        assertEquals(oerlikon, legs.sourceFor("oerlikon"))
+        assertEquals(wiedikon, legs.sourceFor("wiedikon"))
+        assertEquals(wiedikon, legs.sourceFor("new-gym"), "never there: the last time anywhere")
     }
 }

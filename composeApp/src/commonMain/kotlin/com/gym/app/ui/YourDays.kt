@@ -44,7 +44,7 @@ fun YourDaysDialog(days: List<TrainingDay>, onDay: (TrainingDay) -> Unit, onEmpt
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Your days, the one done longest ago first. Each starts with what you did last time.",
+                    "Your days, the one done longest ago first. Pick where you are, and it starts with what you did there last time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

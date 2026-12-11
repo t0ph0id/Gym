@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.gym.app.GymViewModel
 import com.gym.app.Plan
 import com.gym.app.Workout
+import com.gym.app.TrainingDay
 
 /**
  * Starting a workout: "Who's training?" (both of you, or just me; only asked once you're paired),
@@ -47,6 +48,14 @@ class WorkoutStarter(private val vm: GymViewModel) {
 
     fun start(plan: Plan?) = withWho { solo ->
         withGym(vm.homeGymId()) { gymId -> vm.startWorkout(plan, gymId, solo) }
+    }
+
+    /**
+     * One of your days: where first (the exercises and machines can differ per gym), then who. It
+     * starts from the last time you did that day at the chosen gym, or anywhere if never there.
+     */
+    fun startDay(day: TrainingDay) = withGym(day.last.gymId ?: vm.homeGymId()) { gymId ->
+        withWho { solo -> vm.repeatWorkout(day.sourceFor(gymId), gymId, solo) }
     }
 
     fun repeat(w: Workout) = withWho { solo ->

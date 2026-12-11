@@ -5,7 +5,7 @@ import kotlinx.datetime.daysUntil
 
 /**
  * A fresh copy of [source] to do again: same name and exercises (with their machine brand and
- * one side / hold type), new ids, nothing ticked. Brands the chosen gym doesn't have are dropped, and
+ * one side / hold type), new ids, nothing ticked, and no warm-up or cool-down. Brands the chosen gym doesn't have are dropped, and
  * per-exercise "done at another gym" isn't carried over. [people] = who's training this time (empty = both).
  */
 fun repeatOf(
@@ -30,17 +30,20 @@ fun repeatOf(
             )
         },
         startedAt = now,
-        // Same moves and rounds; last time's minutes and watch figures are that day's, not this one's.
-        warmUp = source.warmUp.copy(minutes = emptyMap(), health = emptyMap()),
-        mobility = source.mobility.copy(minutes = emptyMap(), health = emptyMap()),
+        // No warm-up or cool-down: that depends on which machines are free on the day, and the
+        // watch's sessions fill it in (see CardioMatch).
         people = people,
     )
 
 /**
  * One of your usual workouts ("Back & Biceps"), from History: the [last] time you did it, how many
- * calendar days ago, and how often it's in the loaded history.
+ * calendar days ago, how often it's in the loaded history, and the last time at each gym ([atGym],
+ * by gym id), since the exercises and machines can differ per gym.
  */
-data class TrainingDay(val name: String, val last: Workout, val daysAgo: Int, val times: Int)
+data class TrainingDay(val name: String, val last: Workout, val daysAgo: Int, val times: Int, val atGym: Map<String, Workout> = emptyMap()) {
+    /** What to start from at [gymId]: the last time there, or the last time anywhere. */
+    fun sourceFor(gymId: String): Workout = atGym[gymId] ?: last
+}
 
 /**
  * What makes two workouts the same kind of day: their names' parts, in any order and spelling of
@@ -63,7 +66,8 @@ fun yourDays(workouts: List<Workout>, member: String, now: Long, tz: TimeZone = 
         .filterKeys { it.isNotEmpty() }
         .map { (_, list) ->
             val last = list.maxBy { it.startedAt }
-            TrainingDay(last.name.trim(), last, localDate(last.startedAt, tz).daysUntil(today), list.size)
+            val atGym = list.filter { it.gymId != null }.groupBy { it.gymId!! }.mapValues { (_, w) -> w.maxBy { it.startedAt } }
+            TrainingDay(last.name.trim(), last, localDate(last.startedAt, tz).daysUntil(today), list.size, atGym)
         }
         .sortedWith(compareByDescending<TrainingDay> { it.daysAgo }.thenBy { it.name.lowercase() })
 }
