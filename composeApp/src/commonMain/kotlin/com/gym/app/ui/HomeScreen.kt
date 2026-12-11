@@ -1,5 +1,7 @@
 package com.gym.app.ui
 
+import com.gym.app.tn
+import com.gym.app.t
 import com.gym.app.yourDays
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.background
@@ -105,10 +107,10 @@ fun HomeScreen(vm: GymViewModel) {
     val starter = rememberWorkoutStarter(vm)
     fun start(plan: Plan?) = starter.start(plan)
 
-    // Only a workout I'm in blocks starting another; my partner's "Just me" one can be joined instead.
+    // Only a workout I'm in blocks starting another; my partner's t("Just me") one can be joined instead.
     val active = vm.myActive(workouts)
     val partnerSolo = if (active == null) vm.partnerSolo(workouts) else null
-    // My partner's finished "Just me" workouts are theirs alone; only ones I was in are in my history.
+    // My partner's finished t("Just me") workouts are theirs alone; only ones I was in are in my history.
     val history = workouts.filter { it.finishedAt != null && it.includes(vm.uid) }
 
     Scaffold(
@@ -119,14 +121,14 @@ fun HomeScreen(vm: GymViewModel) {
                     // Paired: the two of you as small avatars (the full card is only needed for the code).
                     if (vm.hasPartner()) PairAvatars(vm)
                     Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, t("More")) }
                         DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Gyms") },
+                                text = { Text(t("Gyms")) },
                                 onClick = { menuOpen = false; vm.navigate(Screen.Gyms) },
                             )
                             DropdownMenuItem(
-                                text = { Text("Settings") },
+                                text = { Text(t("Settings")) },
                                 onClick = { menuOpen = false; vm.navigate(Screen.Settings) },
                             )
                         }
@@ -143,7 +145,7 @@ fun HomeScreen(vm: GymViewModel) {
             if (!vm.hasPartner()) item { PartnerCard(partnership, vm) }
             if (active != null) {
                 item {
-                    ActiveWorkoutCard(active, if (active.isSolo) "Your workout in progress" else "Workout in progress") {
+                    ActiveWorkoutCard(active, if (active.isSolo) t("Your workout in progress") else t("Workout in progress")) {
                         vm.navigate(Screen.Workout(active.id))
                     }
                 }
@@ -151,7 +153,7 @@ fun HomeScreen(vm: GymViewModel) {
             if (partnerSolo != null) {
                 item {
                     val who = vm.nameOf(partnerSolo.people.first())
-                    ActiveWorkoutCard(partnerSolo, "$who is training", actionLabel = "Join", onAction = {
+                    ActiveWorkoutCard(partnerSolo, t("{0} is training", who), actionLabel = t("Join"), onAction = {
                         vm.joinWorkout(partnerSolo)
                         vm.navigate(Screen.Workout(partnerSolo.id))
                     }) { vm.navigate(Screen.Workout(partnerSolo.id)) }
@@ -160,10 +162,10 @@ fun HomeScreen(vm: GymViewModel) {
             // The tabs stay at the top while the list scrolls under them.
             stickyHeader(key = "tabs") {
                 PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-                    HomeTab("Plans", tab == 0) { vm.homeTab = 0 }
-                    HomeTab("History", tab == 1) { vm.homeTab = 1 }
-                    HomeTab("Progress", tab == 2) { vm.homeTab = 2 }
-                    HomeTab("Saved", tab == 3) { vm.homeTab = 3 }
+                    HomeTab(t("Plans"), tab == 0) { vm.homeTab = 0 }
+                    HomeTab(t("History"), tab == 1) { vm.homeTab = 1 }
+                    HomeTab(t("Progress"), tab == 2) { vm.homeTab = 2 }
+                    HomeTab(t("Saved"), tab == 3) { vm.homeTab = 3 }
                 }
             }
             if (tab == 0) {
@@ -171,7 +173,7 @@ fun HomeScreen(vm: GymViewModel) {
                     // U9: say why the start buttons are greyed out.
                     item {
                         Text(
-                            "Finish or discard the workout in progress to start another.",
+                            t("Finish or discard the workout in progress to start another."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -181,24 +183,24 @@ fun HomeScreen(vm: GymViewModel) {
                 item(key = "actions") {
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionTile(
-                            Icons.Default.Bolt, "Quick start", if (days.isEmpty()) "No plan" else "Your days",
+                            Icons.Default.Bolt, t("Quick start"), if (days.isEmpty()) t("No plan") else t("Your days"),
                             enabled = active == null, modifier = Modifier.weight(1f),
                         ) { if (days.isEmpty()) start(null) else choosingDay = true }
-                        ActionTile(Icons.Default.Lightbulb, "Suggest", "For today", modifier = Modifier.weight(1f)) { suggesting = true }
+                        ActionTile(Icons.Default.Lightbulb, t("Suggest"), t("For today"), modifier = Modifier.weight(1f)) { suggesting = true }
                     }
                 }
                 item(key = "plansHeader") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Plans", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(t("Plans"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = { vm.navigate(Screen.EditPlan(null)) }) {
                             Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("New plan")
+                            Text(t("New plan"))
                         }
                     }
                 }
                 if (plans.isEmpty()) {
-                    item { EmptyState("No plans yet", "Make a training plan with the exercises you both do.") }
+                    item { EmptyState(t("No plans yet"), t("Make a training plan with the exercises you both do.")) }
                 }
                 items(plans, key = { it.id }) { plan ->
                     PlanCard(
@@ -222,7 +224,7 @@ fun HomeScreen(vm: GymViewModel) {
                 }
             } else {
                 if (history.isEmpty()) {
-                    item { EmptyState("No workouts yet", "Finished workouts show up here.") }
+                    item { EmptyState(t("No workouts yet"), t("Finished workouts show up here.")) }
                 } else {
                     // U8: how often you've trained lately, then search and filter.
                     item(key = "calendar") { WeekCalendar(history) }
@@ -234,7 +236,7 @@ fun HomeScreen(vm: GymViewModel) {
                     (gymFilter == null || (it.gymId ?: vm.homeGymId()) == gymFilter) && it.matches(query, vm.gymName(it.gymId))
                 }
                 if (history.isNotEmpty() && shown.isEmpty()) {
-                    item { EmptyState("No matches", "Nothing in these workouts matches. Older ones can be loaded below.") }
+                    item { EmptyState(t("No matches"), t("Nothing in these workouts matches. Older ones can be loaded below.")) }
                 }
                 items(shown, key = { it.id }) { w ->
                     HistoryCard(
@@ -248,7 +250,7 @@ fun HomeScreen(vm: GymViewModel) {
                 if (workouts.size >= historyLimit) {
                     item(key = "older") {
                         TextButton(onClick = vm::showOlderWorkouts, modifier = Modifier.fillMaxWidth()) {
-                            Text("Show older workouts")
+                            Text(t("Show older workouts"))
                         }
                     }
                 }
@@ -287,10 +289,10 @@ private fun PartnerCard(partnership: Partnership?, vm: GymViewModel) {
             Column(Modifier.weight(1f)) {
                 if (members.size > 1) {
                     Text("${vm.nameOf(members[0])} & ${vm.nameOf(members[1])}", style = MaterialTheme.typography.titleMedium)
-                    Text("Training together", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Training together"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Text("Waiting for your partner", style = MaterialTheme.typography.titleMedium)
-                    Text("Ask them to join with this code:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Waiting for your partner"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("Ask them to join with this code:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PairCode(partnership?.code.orEmpty())
                 }
             }
@@ -313,11 +315,11 @@ fun PairCode(code: String) {
         if (code.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = {
-                platform.shareText("Join me on Gym: sign in, choose \"Join my partner\" and enter the code $code")
+                platform.shareText(t("Join me on Gym: sign in, choose \"Join my partner\" and enter the code {0}", code))
             }) {
                 Icon(Icons.Default.Share, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Share")
+                Text(t("Share"))
             }
         }
     }
@@ -342,7 +344,7 @@ fun Avatar(name: String, color: Color, size: Int = 40) {
 private fun ActiveWorkoutCard(
     workout: Workout,
     label: String,
-    actionLabel: String = "Resume",
+    actionLabel: String = t("Resume"),
     onAction: (() -> Unit)? = null,
     onResume: () -> Unit,
 ) {
@@ -372,7 +374,7 @@ private fun PlanCard(plan: Plan, canStart: Boolean, onStart: () -> Unit, onEdit:
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(plan.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (plan.exercises.isEmpty()) "No exercises"
+                    if (plan.exercises.isEmpty()) t("No exercises")
                     else "${plan.exercises.size} · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -380,21 +382,21 @@ private fun PlanCard(plan: Plan, canStart: Boolean, onStart: () -> Unit, onEdit:
                     overflow = TextOverflow.Ellipsis,
                 )
                 listOfNotNull(
-                    "Warm-up".takeUnless { plan.warmUp.isEmpty },
-                    "Cool-down".takeUnless { plan.mobility.isEmpty },
+                    t("Warm-up").takeUnless { plan.warmUp.isEmpty },
+                    t("Cool-down").takeUnless { plan.mobility.isEmpty },
                 ).takeIf { it.isNotEmpty() }?.let {
                     Text("+ " + it.joinToString(" & ").lowercase().replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plan options") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, t("Plan options")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
+                    DropdownMenuItem(text = { Text(t("Edit")) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text(t("Duplicate")) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
                 }
             }
             FilledIconButton(onClick = onStart, enabled = canStart, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.PlayArrow, "Start ${plan.name}")
+                Icon(Icons.Default.PlayArrow, t("Start {0}", plan.name))
             }
         }
     }
@@ -414,7 +416,7 @@ private fun HistoryCard(workout: Workout, gymName: String?, solo: Boolean = fals
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Person, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(4.dp))
-                    Text("Just me", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Just me"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (gymName != null) {
@@ -447,14 +449,14 @@ private fun WeekCalendar(history: List<Workout>) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             val thisWeek = weeks.last().total
             Text(
-                "This week: ${if (thisWeek == 1) "1 workout" else "$thisWeek workouts"} · last 8 weeks: ${weeks.sumOf { it.total }}",
+                t("This week: {0} · last 8 weeks: {1}", tn(thisWeek, "1 workout", "{0} workouts"), weeks.sumOf { it.total }),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                    t("M T W T F S S").split(" ").forEach {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(14.dp))
                     }
                 }
@@ -500,15 +502,15 @@ private fun HistorySearch(
         OutlinedTextField(
             value = query,
             onValueChange = { onQuery(it.take(40)) },
-            placeholder = { Text("Search workouts or exercises") },
+            placeholder = { Text(t("Search workouts or exercises")) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, "Clear search") } }) else null,
+            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, t("Clear search")) } }) else null,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         if (gyms.size > 1) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(gymFilter == null, onClick = { onGymFilter(null) }, label = { Text("All gyms") }) }
+                item { FilterChip(gymFilter == null, onClick = { onGymFilter(null) }, label = { Text(t("All gyms")) }) }
                 items(gyms, key = { it.id }) { g ->
                     FilterChip(gymFilter == g.id, onClick = { onGymFilter(g.id) }, label = { Text(g.name) })
                 }

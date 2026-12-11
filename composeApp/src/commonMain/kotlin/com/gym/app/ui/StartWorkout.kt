@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -30,8 +31,8 @@ import com.gym.app.Workout
 import com.gym.app.TrainingDay
 
 /**
- * Starting a workout: "Who's training?" (both of you, or just me; only asked once you're paired),
- * then "Where are you training?" (only with more than one gym). Call [start] or [repeat], and put
+ * Starting a workout: t("Who's training?") (both of you, or just me; only asked once you're paired),
+ * then t("Where are you training?") (only with more than one gym). Call [start] or [repeat], and put
  * [Dialogs] somewhere in the screen.
  */
 class WorkoutStarter(private val vm: GymViewModel) {
@@ -69,7 +70,7 @@ class WorkoutStarter(private val vm: GymViewModel) {
             val pair = vm.members()
             AlertDialog(
                 onDismissRequest = { askWho = null },
-                title = { Text("Who's training?") },
+                title = { Text(t("Who's training?")) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { askWho = null; then(false) }, modifier = Modifier.fillMaxWidth()) {
@@ -80,24 +81,24 @@ class WorkoutStarter(private val vm: GymViewModel) {
                         OutlinedButton(onClick = { askWho = null; then(true) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Person, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Just me")
+                            Text(t("Just me"))
                         }
                         Text(
-                            "Just me adds only your sets. ${vm.nameOf(pair[1])} can still join later from the home screen.",
+                            t("Just me adds only your sets. {0} can still join later from the home screen.", vm.nameOf(pair[1])),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
-                confirmButton = { TextButton(onClick = { askWho = null }) { Text("Cancel") } },
+                confirmButton = { TextButton(onClick = { askWho = null }) { Text(t("Cancel")) } },
             )
         }
         askGym?.let { (preselected, then) ->
             ChooseGymDialog(
                 gyms = gyms,
                 selectedId = preselected,
-                title = "Where are you training?",
-                confirmLabel = "Start",
+                title = t("Where are you training?"),
+                confirmLabel = t("Start"),
                 onDismiss = { askGym = null },
                 onChoose = { gymId -> askGym = null; then(gymId) },
             )

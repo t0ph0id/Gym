@@ -52,6 +52,7 @@ val LocalAppPlatform = staticCompositionLocalOf<AppPlatform> { error("No AppPlat
 @Composable
 fun App(firebaseReady: Boolean, googleAuth: GoogleAuth, platform: AppPlatform) {
     val appearance = remember { Appearance(platform) }
+    remember { I18n.load(platform) }
     val dark = isAppDark(appearance)
     LaunchedEffect(dark) { platform.setDarkSystemBars(dark) }
     GymTheme(appearance) {
@@ -82,7 +83,7 @@ private fun Root(vm: GymViewModel) {
     val undo by vm.undoNotice.collectAsState()
     LaunchedEffect(undo) {
         val notice = undo ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(notice.text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+        val result = snackbar.showSnackbar(notice.text, actionLabel = t("Undo"), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) notice.undo()
         if (vm.undoNotice.value === notice) vm.undoNotice.value = null
     }
@@ -166,7 +167,7 @@ private fun Connecting() {
         CircularProgressIndicator()
         if (slow) {
             Text(
-                "Still connecting… The first start needs internet. After that the app works offline.",
+                t("Still connecting… The first start needs internet. After that the app works offline."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 import platform.Security.SecRandomCopyBytes
 import platform.Security.kSecRandomDefault
 import kotlin.random.Random
@@ -28,3 +30,6 @@ private object SecureRandom : Random() {
 }
 
 actual fun secureRandom(): Random = SecureRandom
+
+actual fun phoneLanguage(): String =
+    (NSLocale.preferredLanguages.firstOrNull() as? String)?.substringBefore('-') ?: "en"

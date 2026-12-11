@@ -15,3 +15,5 @@ actual val swipeFromEdgeGoesBack: Boolean = false
 private val secure: Random = SecureRandom().asKotlinRandom()
 
 actual fun secureRandom(): Random = secure
+
+actual fun phoneLanguage(): String = java.util.Locale.getDefault().language

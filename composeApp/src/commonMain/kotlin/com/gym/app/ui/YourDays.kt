@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -48,11 +49,11 @@ fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDa
     val ranked = remember(days, points) { vm.rankedDays(days, points) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Quick start") },
+        title = { Text(t("Quick start")) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Your days, in the order Suggest would pick them: least trained and rested first. Pick where you are, and it starts with what you did there last time.",
+                    t("Your days, in the order Suggest would pick them: least trained and rested first. Pick where you are, and it starts with what you did there last time."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -64,10 +65,10 @@ fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDa
             TextButton(onClick = onEmpty) {
                 Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Empty workout")
+                Text(t("Empty workout"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -107,7 +108,7 @@ private fun DayRow(ranked: RankedDay, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(Icons.Default.PlayArrow, "Start ${day.name}", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.PlayArrow, t("Start {0}", day.name), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

@@ -94,6 +94,9 @@ You can also train on your own ("Just me") while staying paired.
     e.g. "Graciela · Leg press, set 3 · just now", from the set they last changed. Tap it to jump there.
 18. **Appearance** (Settings, per phone): follow the phone, or always light or dark, and optionally
     Android 12+ wallpaper colours instead of Gym's teal (you) and violet (your partner).
+    **Language** (same place): the phone's language, English or Español. Spanish covers sign-in,
+    pairing, Home, Quick start, starting a workout and Settings so far; other screens and exercise
+    names are still English. Translations live in `Spanish.kt`, keyed by the English text (`t("…")`).
 19. **Warm-up and Cool-down** (in a plan, and editable during a workout): two optional lists of moves, done as a circuit with a
     number of rounds (e.g. 4 mat exercises × 3 rounds). They're picked from a warm-up and
     mobility catalogue (cardio, dynamic moves, stretches and foam rolling, all with photos and
@@ -157,7 +160,7 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 160 unit tests. They cover the weight memory, personal bests, progress records, machine
+There are 164 unit tests. They cover the weight memory, personal bests, progress records, machine
 notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
 at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
 weight/reps prompt, plan suggestions (focus, partner muscles, resting), muscle balance, the Progress overview,

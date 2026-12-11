@@ -74,9 +74,9 @@ fun yourDays(workouts: List<Workout>, member: String, now: Long, tz: TimeZone = 
 
 /** "today", "yesterday", "9 days ago". */
 fun daysAgoLabel(days: Int): String = when (days) {
-    0 -> "today"
-    1 -> "yesterday"
-    else -> "$days days ago"
+    0 -> t("today")
+    1 -> t("yesterday")
+    else -> t("{0} days ago", days)
 }
 
 /**
@@ -144,10 +144,10 @@ fun rankDays(
         val need = muscles.map { loads[it]?.need ?: 0.0 }.average().takeUnless { it.isNaN() } ?: Double.MAX_VALUE
         val reason = resting.firstOrNull()?.let { m ->
             val ago = loads[m]?.lastAt?.let { localDate(it, tz).daysUntil(today) }
-            "${m.label} " + (ago?.let { "trained ${daysAgoLabel(it)}" } ?: "resting")
+            ago?.let { t("{0} trained {1}", muscleName(m), daysAgoLabel(it)) } ?: t("{0} resting", muscleName(m))
         }
         RankedDay(d, muscles, resting, need, reason)
     }.sortedWith(compareBy<RankedDay>({ it.resting.isNotEmpty() }, { it.need }, { -it.day.daysAgo }, { it.day.name.lowercase() }))
     val top = ranked.firstOrNull()?.takeIf { points.isNotEmpty() && it.resting.isEmpty() && it.muscles.isNotEmpty() } ?: return ranked
-    return listOf(top.copy(reason = "least trained")) + ranked.drop(1)
+    return listOf(top.copy(reason = t("least trained"))) + ranked.drop(1)
 }

@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,7 @@ fun SignInScreen(vm: GymViewModel) {
         Icon(Icons.Default.FitnessCenter, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
         Text("Gym", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text(
-            "Plan and log workouts with your training partner. Both phones stay in sync live.",
+            t("Plan and log workouts with your training partner. Both phones stay in sync live."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -50,10 +51,10 @@ fun SignInScreen(vm: GymViewModel) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("Continue with Google")
+            else Text(t("Continue with Google"))
         }
         Text(
-            "Your plans and history are saved to your Google account, so they follow you to a new phone.",
+            t("Your plans and history are saved to your Google account, so they follow you to a new phone."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally),

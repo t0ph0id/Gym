@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,9 +58,9 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
     ) {
         Spacer(Modifier.height(32.dp))
         Icon(Icons.Default.FitnessCenter, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Text("Pair up", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text(t("Pair up"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text(
-            "You train as a pair: one of you starts it, the other joins with a code.",
+            t("You train as a pair: one of you starts it, the other joins with a code."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -68,7 +69,7 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(24) },
-            label = { Text("Your first name") },
+            label = { Text(t("Your first name")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(),
@@ -76,7 +77,7 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
 
         // Joining comes first: starting a second pair by mistake was the easy wrong turn.
         Text(
-            "Has your partner already started? Enter their code",
+            t("Has your partner already started? Enter their code"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 8.dp),
@@ -84,8 +85,8 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
         OutlinedTextField(
             value = code,
             onValueChange = { v -> code = v.uppercase().filter { it.isLetterOrDigit() }.take(6) },
-            label = { Text("Pair code (6 letters)") },
-            supportingText = { Text("It's on their Home screen and in Settings.") },
+            label = { Text(t("Pair code (6 letters)")) },
+            supportingText = { Text(t("It's on their Home screen and in Settings.")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             textStyle = MaterialTheme.typography.titleMedium,
@@ -95,12 +96,12 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
             onClick = { vm.joinPair(name, code) },
             enabled = name.isNotBlank() && code.length == 6 && !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Join my partner") }
+        ) { Text(t("Join my partner")) }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             HorizontalDivider(Modifier.weight(1f))
             Text(
-                "  first of you to set up?  ",
+                t("  first of you to set up?  "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -111,20 +112,19 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
             onClick = { confirmCreate = true },
             enabled = name.isNotBlank() && !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Start a new pair") }
+        ) { Text(t("Start a new pair")) }
 
         if (confirmCreate) {
             AlertDialog(
                 onDismissRequest = { confirmCreate = false },
-                title = { Text("Start a new pair?") },
+                title = { Text(t("Start a new pair?")) },
                 text = {
                     Text(
-                        "Only one of you does this. You'll get a code for your partner to join with. " +
-                            "If they've already started, go back and enter their code instead."
+                        t("Only one of you does this. You'll get a code for your partner to join with. If they've already started, go back and enter their code instead.")
                     )
                 },
-                confirmButton = { TextButton(onClick = { confirmCreate = false; vm.createPair(name) }) { Text("Start") } },
-                dismissButton = { TextButton(onClick = { confirmCreate = false }) { Text("Back") } },
+                confirmButton = { TextButton(onClick = { confirmCreate = false; vm.createPair(name) }) { Text(t("Start")) } },
+                dismissButton = { TextButton(onClick = { confirmCreate = false }) { Text(t("Back")) } },
             )
         }
 
@@ -135,6 +135,6 @@ fun OnboardingScreen(vm: GymViewModel, initialName: String) {
         TextButton(
             onClick = { vm.signOut(googleAuth, platform) },
             modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) { Text("Use a different Google account") }
+        ) { Text(t("Use a different Google account")) }
     }
 }
