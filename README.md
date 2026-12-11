@@ -266,11 +266,14 @@ with bundle ID `com.t0ph0id.gym` and download the file (it's not in git). Withou
 setup instructions. The build copies it in and registers Google sign-in's return URL from it.
 
 Open `iosApp/iosApp.xcodeproj` in Xcode, pick your team under Signing & Capabilities, choose the
-iPhone or a simulator, and press Run. From a terminal (simulator, no signing):
+iPhone or a simulator, and press Run. From a terminal (simulator, signed to run locally):
 
 ```bash
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath iosApp/build/dd CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath iosApp/build/dd CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
 ```
+
+Don't build it with `CODE_SIGNING_ALLOWED=NO`: an unsigned app can't use the keychain, where Firebase
+keeps the signed-in account, so sign-in fails or the app hangs on a blank screen.
 
 With a free Apple ID the app on the phone expires after 7 days; plug the phone in and Run again.
 
