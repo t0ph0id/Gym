@@ -57,7 +57,11 @@ You can also train on your own ("Just me") while staying paired.
     app in the background or the phone locked, a countdown notification shows and the phone still
     buzzes on time. Allow notifications when asked, the first time a rest starts.
 11. **Your days (Quick start):** once you have history, **Quick start** lists your usual days
-    ("Back & Biceps · 13 days ago"), the one done longest ago first, plus **Empty workout**. Picking
+    ("Back & Biceps · 13 days ago"), in the order Suggest a plan would pick them, plus **Empty
+    workout**. Days whose muscles are resting (trained in your last 2 workouts within a week) go last,
+    faded, saying why ("Legs trained yesterday"); the rest are ordered by how little their main
+    muscles were trained over 8 weeks, counted as in Suggest, with "least trained" on the top one,
+    then by how long ago they were done. Picking
     a day asks where you're training first, then who, and starts with what you did the last time
     you did that day at that gym (or anywhere, if never there): same exercises, grips, types and
     machine brands, with that gym's weights. Warm-up and cool-down aren't copied, since they depend
@@ -153,7 +157,7 @@ A Play Store upload would need its own signing key; that's still to be set up.
 ./gradlew :composeApp:testAndroidHostTest
 ```
 
-There are 156 unit tests. They cover the weight memory, personal bests, progress records, machine
+There are 160 unit tests. They cover the weight memory, personal bests, progress records, machine
 notes, repeating a workout (pre-fill, re-fill on gym, brand, type or grip changes, what's remembered
 at finish, and "Last time"), grips, linked machines and free weights across gyms, the missing
 weight/reps prompt, plan suggestions (focus, partner muscles, resting), muscle balance, the Progress overview,

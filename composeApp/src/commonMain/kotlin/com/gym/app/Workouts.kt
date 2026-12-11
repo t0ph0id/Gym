@@ -98,3 +98,56 @@ fun missingOnTick(set: WorkoutSet, theirSets: List<WorkoutSet>, bodyweight: Bool
         ?: others.filter { it.order > set.order && usable(it) }.minByOrNull { it.order }
     return MissingSetValues(weight, reps, from?.weight?.takeIf { weight }, from?.reps?.takeIf { reps }, from)
 }
+
+/**
+ * A day as Quick start shows it: the [muscles] it mainly works (from the last time), those still
+ * [resting] (trained in your last couple of workouts, as in Suggest a plan), how much they [need]
+ * (sets in the last 8 weeks, as Suggest counts them; lower = more needed), and a short [reason].
+ */
+data class RankedDay(
+    val day: TrainingDay,
+    val muscles: List<Muscle>,
+    val resting: List<Muscle>,
+    val need: Double,
+    val reason: String? = null,
+)
+
+/** The muscles a workout mainly works: each with at least a quarter of its exercises, most first. */
+fun mainMuscles(workout: Workout, own: Map<String, Muscle> = emptyMap()): List<Muscle> {
+    val regions = workout.exercises.mapNotNull { targetOf(it.name, own)?.region }.filter { it in PLANNED_MUSCLES }
+    val counts = regions.groupingBy { it }.eachCount()
+    return counts.entries.filter { it.value * 4 >= regions.size }
+        .sortedWith(compareByDescending<Map.Entry<Muscle, Int>> { it.value }.thenBy { PLANNED_MUSCLES.indexOf(it.key) })
+        .map { it.key }
+}
+
+/**
+ * [days] in the order Suggest a plan would pick them: days whose muscles aren't resting first, the
+ * least trained of those first (over the same 8 weeks), then the one done longest ago. Days with a
+ * resting muscle go last, saying which ("Legs trained yesterday"); the top day says "least trained".
+ */
+fun rankDays(
+    days: List<TrainingDay>,
+    points: List<ProgressPoint>,
+    members: List<String>,
+    now: Long,
+    own: Map<String, Muscle> = emptyMap(),
+    ownAlso: Map<String, List<Target>> = emptyMap(),
+    tz: TimeZone = TimeZone.currentSystemDefault(),
+): List<RankedDay> {
+    val loads = muscleLoads(points, members, now - 56 * 86_400_000L, own, ownAlso).associateBy { it.muscle }
+    val recent = recentTargets(points, members, now, own)
+    val today = localDate(now, tz)
+    val ranked = days.map { d ->
+        val muscles = mainMuscles(d.last, own)
+        val resting = muscles.filter { resting(it, recent) }
+        val need = muscles.map { loads[it]?.need ?: 0.0 }.average().takeUnless { it.isNaN() } ?: Double.MAX_VALUE
+        val reason = resting.firstOrNull()?.let { m ->
+            val ago = loads[m]?.lastAt?.let { localDate(it, tz).daysUntil(today) }
+            "${m.label} " + (ago?.let { "trained ${daysAgoLabel(it)}" } ?: "resting")
+        }
+        RankedDay(d, muscles, resting, need, reason)
+    }.sortedWith(compareBy<RankedDay>({ it.resting.isNotEmpty() }, { it.need }, { -it.day.daysAgo }, { it.day.name.lowercase() }))
+    val top = ranked.firstOrNull()?.takeIf { points.isNotEmpty() && it.resting.isEmpty() && it.muscles.isNotEmpty() } ?: return ranked
+    return listOf(top.copy(reason = "least trained")) + ranked.drop(1)
+}

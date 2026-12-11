@@ -1,5 +1,12 @@
 package com.gym.app.ui
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.gym.app.GymViewModel
+import com.gym.app.RankedDay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,18 +44,20 @@ import com.gym.app.exerciseLabel
  * ago first, each starting with what you did last time; or an empty workout.
  */
 @Composable
-fun YourDaysDialog(days: List<TrainingDay>, onDay: (TrainingDay) -> Unit, onEmpty: () -> Unit, onDismiss: () -> Unit) {
+fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDay) -> Unit, onEmpty: () -> Unit, onDismiss: () -> Unit) {
+    val points by vm.progress.collectAsState()
+    val ranked = remember(days, points) { vm.rankedDays(days, points) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Quick start") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Your days, the one done longest ago first. Pick where you are, and it starts with what you did there last time.",
+                    "Your days, in the order Suggest would pick them: least trained and rested first. Pick where you are, and it starts with what you did there last time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                days.forEach { d -> DayRow(d) { onDay(d) } }
+                ranked.forEach { r -> key(r.day.name) { DayRow(r) { onDay(r.day) } } }
                 OutlinedButton(onClick = onEmpty, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -61,8 +70,10 @@ fun YourDaysDialog(days: List<TrainingDay>, onDay: (TrainingDay) -> Unit, onEmpt
 }
 
 @Composable
-private fun DayRow(day: TrainingDay, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+private fun DayRow(ranked: RankedDay, onClick: () -> Unit) {
+    val day = ranked.day
+    // Resting days stay tappable but faded, as in Muscle balance.
+    OutlinedCard(onClick = onClick, colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.alpha(if (ranked.resting.isEmpty()) 1f else 0.6f)) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,6 +85,16 @@ private fun DayRow(day: TrainingDay, onClick: () -> Unit) {
                         color = if (day.daysAgo >= 7) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (day.daysAgo >= 7) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
+                    )
+                }
+                ranked.reason?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (ranked.resting.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(

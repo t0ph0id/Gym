@@ -261,6 +261,7 @@ fun HomeScreen(vm: GymViewModel) {
     starter.Dialogs()
     if (choosingDay) {
         YourDaysDialog(
+            vm = vm,
             days = days,
             onDay = { choosingDay = false; starter.startDay(it) },
             onEmpty = { choosingDay = false; start(null) },

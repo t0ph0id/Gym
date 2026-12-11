@@ -269,6 +269,16 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         )
     }
 
+    /** Quick start's days ([yourDays]) for me, ordered like Suggest a plan would pick them ([rankDays]). */
+    fun rankedDays(days: List<TrainingDay>, points: List<ProgressPoint>): List<RankedDay> {
+        val own = ownExercises.list.value.map { it.toCatalog() }
+        return rankDays(
+            days, points, listOf(uid), nowMillis(),
+            own = own.associate { exerciseKey(it.name) to it.muscle },
+            ownAlso = own.mapNotNull { e -> e.alsoWorks?.let { exerciseKey(e.name) to it } }.toMap(),
+        )
+    }
+
     /** Saves a suggested plan to the Plans list (it stays on Home, unlike [savePlan]). */
     fun saveSuggestedPlan(plan: Plan) {
         val pid = currentPid
