@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import com.gym.app.Equipment
 import com.gym.app.missingOnTick
 import com.gym.app.MissingSetValues
@@ -140,30 +141,30 @@ internal fun ExerciseCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Box {
-                    IconButton(onClick = { cardMenu = true }) { Icon(Icons.Default.MoreVert, "Exercise options") }
+                    IconButton(onClick = { cardMenu = true }) { Icon(Icons.Default.MoreVert, t("Exercise options")) }
                     DropdownMenu(cardMenu, onDismissRequest = { cardMenu = false }) {
                         if (canMoveUp) DropdownMenuItem(
-                            text = { Text("Move up") },
+                            text = { Text(t("Move up")) },
                             leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
                             onClick = { cardMenu = false; vm.moveExercise(workout, exercise.id, -1) },
                         )
                         if (active && allDone) DropdownMenuItem(
-                            text = { Text("Collapse") },
+                            text = { Text(t("Collapse")) },
                             leadingIcon = { Icon(Icons.Default.UnfoldLess, null) },
                             onClick = { cardMenu = false; expanded = false },
                         )
                         if (canMoveDown) DropdownMenuItem(
-                            text = { Text("Move down") },
+                            text = { Text(t("Move down")) },
                             leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
                             onClick = { cardMenu = false; vm.moveExercise(workout, exercise.id, +1) },
                         )
                         DropdownMenuItem(
-                            text = { Text("Add another grip") },
+                            text = { Text(t("Add another grip")) },
                             leadingIcon = { Icon(Icons.Default.Add, null) },
                             onClick = { cardMenu = false; addingGrip = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Remove exercise") },
+                            text = { Text(t("Remove exercise")) },
                             leadingIcon = { Icon(Icons.Default.Delete, null) },
                             onClick = { cardMenu = false; vm.removeExercise(workout, exercise.id, sets) }, // Undo in the snackbar
                         )
@@ -172,7 +173,7 @@ internal fun ExerciseCard(
             }
             editingNoteFor?.let { member ->
                 NoteDialog(
-                    title = "${vm.nameOf(member)}'s settings",
+                    title = t("{0}'s settings", vm.nameOf(member)),
                     subtitle = listOfNotNull(
                         exercise.name,
                         exercise.brand,
@@ -226,7 +227,7 @@ internal fun ExerciseCard(
                         // One line in every column (or none at all) so both people's set rows stay level.
                         if (showLastTime) {
                             Text(
-                                "Last: " + (memory.lastTime(member, workout, exercise)?.summary(exercise.hold) ?: "–"),
+                                t("Last:") + " " + (memory.lastTime(member, workout, exercise)?.summary(exercise.hold) ?: "–"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -236,7 +237,7 @@ internal fun ExerciseCard(
                         if (showTryNext) {
                             val hint = tryNext[member]
                             Text(
-                                hint?.let { "↑ Try ${formatWeight(it.first)} kg" } ?: "",
+                                hint?.let { t("↑ Try {0} kg", formatWeight(it.first)) } ?: "",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = accent,
@@ -286,11 +287,11 @@ internal fun ExerciseCard(
                             )
                         }
                         Row {
-                            TextButton(onClick = { vm.addSet(workout, exercise, member, theirs) }) { Text("+ Set", color = accent) }
+                            TextButton(onClick = { vm.addSet(workout, exercise, member, theirs) }) { Text(t("+ Set"), color = accent) }
                             if (theirs.isNotEmpty()) {
                                 // Undo in the snackbar if it had anything in it.
                                 TextButton(onClick = { vm.removeSet(workout.id, theirs.last()) }) {
-                                    Text("− Set", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(t("− Set"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -316,7 +317,7 @@ internal fun PartnerPosition(name: String, workout: Workout, sets: List<WorkoutS
         Box(Modifier.size(8.dp).background(accent, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(
-            "$name · ${pos.exerciseName}, set ${pos.setNumber} · " + if (minutes < 1) "just now" else "$minutes min ago",
+            t("{0} · {1}, set {2}", name, pos.exerciseName, pos.setNumber) + " · " + if (minutes < 1) t("just now") else t("{0} min ago", minutes),
             style = MaterialTheme.typography.labelMedium,
             color = accent,
             maxLines = 1,
@@ -363,7 +364,7 @@ internal fun CollapsedExerciseCard(
             }
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Check, "All sets done, tap to open", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Check, t("All sets done, tap to open"), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -408,7 +409,7 @@ internal fun FinishedExerciseCard(
                             withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(vm.nameOf(m)) }
                             append("  ")
                             append(
-                                if (done.isEmpty()) "no sets"
+                                if (done.isEmpty()) t("no sets")
                                 // No-break spaces keep "40 × 12" together when the line wraps.
                                 else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") },
                             )

@@ -415,7 +415,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val pid = currentPid
         task { repo.deleteSet(pid, wid, set.id) }
         if (set.weight != null || set.done) {
-            undoNotice.value = UndoNotice("${nameOf(set.uid)}'s set ${set.order + 1} removed") {
+            undoNotice.value = UndoNotice(t("{0}'s set {1} removed", nameOf(set.uid), set.order + 1)) {
                 task { repo.saveSet(pid, wid, set) }
             }
         }
@@ -641,7 +641,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val pid = currentPid
         deleteWorkout(workout.id)
         rest.stop() // nothing left to rest for
-        undoNotice.value = UndoNotice("Workout discarded") {
+        undoNotice.value = UndoNotice(t("Workout discarded")) {
             justStarted = workout.id
             task { repo.saveWorkoutAndSets(pid, workout, sets) }
             stack.clear(); stack.add(Screen.Home)
@@ -701,7 +701,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val exercise = workout.exercises.getOrNull(index) ?: return
         val removedSets = sets.filter { it.exerciseId == exerciseId }
         editExercises(workout.id, deleteSetIds = removedSets.map { it.id }) { list -> list.filter { it.id != exerciseId } }
-        undoNotice.value = UndoNotice("${exercise.name} removed") {
+        undoNotice.value = UndoNotice(t("{0} removed", exercise.name)) {
             task {
                 // Re-insert into the workout as it is now (your partner may have changed it since).
                 val current = repo.getWorkout(pid, workout.id) ?: return@task

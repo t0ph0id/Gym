@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,12 +178,12 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(workout?.name ?: "Workout", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(workout?.name ?: t("Workout"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (workout != null) {
                             // One line, however big the phone's font is (it used to wrap next to Finish).
                             val done = workout.exercises.count { ex -> sets.filter { it.exerciseId == ex.id }.let { it.isNotEmpty() && it.all { s -> s.done } } }
                             Text(
-                                if (active) "Live · ${formatDuration(workout.startedAt, now)} · $done of ${workout.exercises.size} done"
+                                if (active) t("Live · {0} · {1} of {2} done", formatDuration(workout.startedAt, now), done, workout.exercises.size)
                                 else formatDateTime(workout.startedAt),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -192,36 +193,36 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
                 actions = {
                     if (workout != null) {
                         if (active) {
-                            Button(onClick = { confirmFinish = true }) { Text("Finish") }
+                            Button(onClick = { confirmFinish = true }) { Text(t("Finish")) }
                         } else if (editing) {
-                            Button(onClick = { editing = false }) { Text("Done") }
+                            Button(onClick = { editing = false }) { Text(t("Done")) }
                         } else {
-                            IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit workout") }
+                            IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, t("Edit workout")) }
                         }
                         Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Workout options") }
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, t("Workout options")) }
                             DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Rename") },
+                                    text = { Text(t("Rename")) },
                                     leadingIcon = { Icon(Icons.Default.Edit, null) },
                                     onClick = { menuOpen = false; renaming = true },
                                 )
                                 if (active && outsider != null && workout.includes(vm.uid)) DropdownMenuItem(
-                                    text = { Text("Add ${vm.nameOf(outsider)}") },
+                                    text = { Text(t("Add {0}", vm.nameOf(outsider))) },
                                     leadingIcon = { Icon(Icons.Default.PersonAdd, null) },
                                     onClick = { menuOpen = false; vm.joinWorkout(workout, outsider) },
                                 )
                                 if (!active) DropdownMenuItem(
-                                    text = { Text("Repeat this workout") },
+                                    text = { Text(t("Repeat this workout")) },
                                     leadingIcon = { Icon(Icons.Default.Replay, null) },
                                     onClick = { menuOpen = false; repeating = true },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (active) "Discard workout" else "Delete workout") },
+                                    text = { Text(if (active) t("Discard workout") else t("Delete workout")) },
                                     leadingIcon = { Icon(Icons.Default.Delete, null) },
                                     onClick = {
                                         menuOpen = false
@@ -239,7 +240,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
         when {
             found == null -> Loading(Modifier.padding(pad))
             workout == null -> Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                Text("This workout was deleted.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("This workout was deleted."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
                 // Grouped once per change, not filtered again by every card.
@@ -268,7 +269,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                             onClick = { if (gyms.size > 1) choosingGym = true else vm.navigate(Screen.Gyms) },
                             label = { Text(vm.gymName(workout.gymId)) },
                             leadingIcon = { Icon(Icons.Default.Place, null, Modifier.size(18.dp)) },
-                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, "Change gym", Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, t("Change gym"), Modifier.size(18.dp)) },
                         )
                         // U10: where your partner is, live (from the set they last changed).
                         val partner = members.getOrNull(1)
@@ -302,16 +303,16 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     item(key = "savedWarmUps") { SavedWarmUpsLink(savedWarmUps) { showingWarmUps = true } }
                 }
                 if (!workout.warmUp.isEmpty && readOnly) {
-                    item(key = "warmUp") { CircuitSummary("Warm-up", workout.warmUp) }
+                    item(key = "warmUp") { CircuitSummary(t("Warm-up"), workout.warmUp) }
                 } else if (!workout.warmUp.isEmpty) {
                     item(key = "warmUp") {
-                        CircuitEditor("Warm-up", "No moves left.", workout.warmUp, onChange = { vm.updateCircuit(workout, true, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
+                        CircuitEditor(t("Warm-up"), t("No moves left."), workout.warmUp, onChange = { vm.updateCircuit(workout, true, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = true
                         }
                     }
                 }
                 if (workout.exercises.isEmpty()) {
-                    item { EmptyState("No exercises yet", "Pick from the catalogue below.") }
+                    item { EmptyState(t("No exercises yet"), t("Pick from the catalogue below.")) }
                 }
                 if (readOnly) {
                     items(workout.exercises, key = { it.id }) { ex ->
@@ -340,7 +341,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         OutlinedButton(onClick = { addingExercise = true }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add exercise")
+                            Text(t("Add exercise"))
                         }
                         // Sections the plan didn't have can still be added while training.
                         if (workout.warmUp.isEmpty || workout.mobility.isEmpty) {
@@ -349,14 +350,14 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                                     OutlinedButton(onClick = { addingCircuit = true }, modifier = Modifier.weight(1f)) {
                                         Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Warm-up")
+                                        Text(t("Warm-up"))
                                     }
                                 }
                                 if (workout.mobility.isEmpty) {
                                     OutlinedButton(onClick = { addingCircuit = false }, modifier = Modifier.weight(1f)) {
                                         Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Cool-down")
+                                        Text(t("Cool-down"))
                                     }
                                 }
                             }
@@ -364,10 +365,10 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     }
                 }
                 if (!workout.mobility.isEmpty && readOnly) {
-                    item(key = "mobility") { CircuitSummary("Cool-down", workout.mobility) }
+                    item(key = "mobility") { CircuitSummary(t("Cool-down"), workout.mobility) }
                 } else if (!workout.mobility.isEmpty) {
                     item(key = "mobility") {
-                        CircuitEditor("Cool-down", "No moves left.", workout.mobility, onChange = { vm.updateCircuit(workout, false, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
+                        CircuitEditor(t("Cool-down"), t("No moves left."), workout.mobility, onChange = { vm.updateCircuit(workout, false, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = false
                         }
                     }
@@ -382,26 +383,25 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
         val done = sets.count { it.done }
         AlertDialog(
             onDismissRequest = { confirmFinish = false },
-            title = { Text("Finish workout?") },
+            title = { Text(t("Finish workout?")) },
             text = {
                 Text(
-                    "$done of ${sets.size} sets ticked off. Only ticked sets count towards your history, " +
-                        "charts and remembered weights." + if (members.size > 1) " This finishes it for both of you." else ""
+                    t("{0} of {1} sets ticked off. Only ticked sets count towards your history, charts and remembered weights.", done, sets.size) + if (members.size > 1) " " + t("This finishes it for both of you.") else ""
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmFinish = false; vm.finishWorkout(workout, sets) }) { Text("Finish") } },
-            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
+            confirmButton = { TextButton(onClick = { confirmFinish = false; vm.finishWorkout(workout, sets) }) { Text(t("Finish")) } },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text(t("Keep going")) } },
         )
     }
     if (confirmDelete && workout != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this workout?") },
-            text = { Text("It's removed from both of your histories and charts.") },
+            title = { Text(t("Delete this workout?")) },
+            text = { Text(t("It's removed from both of your histories and charts.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; vm.deleteWorkout(workout.id) }) { Text("Delete") }
+                TextButton(onClick = { confirmDelete = false; vm.deleteWorkout(workout.id) }) { Text(t("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Cancel")) } },
         )
     }
     if (repeating && workout != null) {
@@ -409,9 +409,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             vm.myActive(workouts) != null -> {
                 AlertDialog(
                     onDismissRequest = { repeating = false },
-                    title = { Text("A workout is already running") },
-                    text = { Text("Finish or discard it first, then repeat this one.") },
-                    confirmButton = { TextButton(onClick = { repeating = false }) { Text("OK") } },
+                    title = { Text(t("A workout is already running")) },
+                    text = { Text(t("Finish or discard it first, then repeat this one.")) },
+                    confirmButton = { TextButton(onClick = { repeating = false }) { Text(t("OK")) } },
                 )
             }
             else -> LaunchedEffect(Unit) { repeating = false; starter.repeat(workout) }
@@ -425,7 +425,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
         LaunchedEffect(Unit) { focus.requestFocus() }
         AlertDialog(
             onDismissRequest = { renaming = false },
-            title = { Text("Rename workout") },
+            title = { Text(t("Rename workout")) },
             text = {
                 OutlinedTextField(
                     value = name,
@@ -437,18 +437,18 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             },
             confirmButton = {
                 TextButton(onClick = { renaming = false; vm.renameWorkout(workout, name.text) }, enabled = name.text.isNotBlank()) {
-                    Text("Save")
+                    Text(t("Save"))
                 }
             },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(t("Cancel")) } },
         )
     }
     if (choosingGym && workout != null) {
         ChooseGymDialog(
             gyms = gyms,
             selectedId = workout.gymId ?: vm.homeGymId(),
-            title = "Where was this workout?",
-            confirmLabel = "Save",
+            title = t("Where was this workout?"),
+            confirmLabel = t("Save"),
             onDismiss = { choosingGym = false },
             onChoose = { choosingGym = false; vm.changeWorkoutGym(workout, sets, it) },
         )
@@ -460,7 +460,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             vm = vm,
             alreadyAdded = current.exercises.map(::exerciseKey).toSet(),
             mobility = true,
-            title = if (circuitTarget) "Add to warm-up" else "Add to cool-down",
+            title = if (circuitTarget) t("Add to warm-up") else t("Add to cool-down"),
             onDismiss = { addingCircuit = null },
             onAdd = { names ->
                 addingCircuit = null
@@ -487,13 +487,13 @@ private fun JoinBanner(name: String, onJoin: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "$name is training on their own. Join to add your sets.",
+                t("{0} is training on their own. Join to add your sets.", name),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onJoin) { Text("Join") }
+            Button(onClick = onJoin) { Text(t("Join")) }
         }
     }
 }
@@ -525,7 +525,7 @@ private fun RestBar(endsAt: Long, onAdjust: (Int) -> Unit, onSkip: () -> Unit) {
                 Icon(Icons.Default.Timer, null)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (over) "Rest over. Next set!" else "Rest  ${secs / 60}:${(secs % 60).toString().padStart(2, '0')}",
+                    if (over) t("Rest over. Next set!") else t("Rest") + "  ${secs / 60}:${(secs % 60).toString().padStart(2, '0')}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -534,7 +534,7 @@ private fun RestBar(endsAt: Long, onAdjust: (Int) -> Unit, onSkip: () -> Unit) {
                     TextButton(onClick = { onAdjust(-15) }) { Text("−15s") }
                     TextButton(onClick = { onAdjust(15) }) { Text("+15s") }
                 }
-                TextButton(onClick = onSkip) { Text(if (over) "OK" else "Skip") }
+                TextButton(onClick = onSkip) { Text(if (over) t("OK") else t("Skip")) }
             }
         }
     }

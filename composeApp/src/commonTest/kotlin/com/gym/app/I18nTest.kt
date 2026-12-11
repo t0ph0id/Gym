@@ -16,7 +16,7 @@ class I18nTest {
 
     @Test
     fun spanishIsNeverBlankOrLeftInEnglishByMistake() {
-        val sameInBoth = setOf("Core", "Reps")
+        val sameInBoth = setOf("Core", "Reps", "reps", "Normal")
         SPANISH.forEach { (en, es) ->
             assertTrue(es.isNotBlank(), en)
             if (en !in sameInBoth && !en.startsWith("muscle:")) assertTrue(en != es, "\"$en\" isn't translated")

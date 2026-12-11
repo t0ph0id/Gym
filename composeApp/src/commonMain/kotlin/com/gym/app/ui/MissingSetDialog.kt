@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,11 +30,11 @@ fun MissingSetDialog(
     onTickAnyway: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val repsWord = if (hold) "seconds" else "reps"
+    val repsWord = if (hold) t("seconds") else t("reps")
     val what = when {
-        missing.weight && missing.reps -> "no weight or $repsWord"
-        missing.weight -> "no weight"
-        else -> "no $repsWord"
+        missing.weight && missing.reps -> t("no weight or {0}", repsWord)
+        missing.weight -> t("no weight")
+        else -> t("no {0}", repsWord)
     }
     val use = listOfNotNull(
         missing.useWeight?.let { "${formatWeight(it)} kg" },
@@ -41,21 +42,21 @@ fun MissingSetDialog(
     ).joinToString(" × ")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set ${set.order + 1} has $what") },
+        title = { Text(t("Set {0} has {1}", set.order + 1, what)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "It's saved with your progress, so it's worth filling in.",
+                    t("It's saved with your progress, so it's worth filling in."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (missing.from != null && use.isNotEmpty()) {
                     Button(onClick = onUse, modifier = Modifier.fillMaxWidth()) {
-                        Text("Use $use like set ${missing.from.order + 1}")
+                        Text(t("Use {0} like set {1}", use, missing.from.order + 1))
                     }
                 }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Add it myself") }
-                TextButton(onClick = onTickAnyway, modifier = Modifier.fillMaxWidth()) { Text("Tick anyway") }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(t("Add it myself")) }
+                TextButton(onClick = onTickAnyway, modifier = Modifier.fillMaxWidth()) { Text(t("Tick anyway")) }
             }
         },
         confirmButton = {},

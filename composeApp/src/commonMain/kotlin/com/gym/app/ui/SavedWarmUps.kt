@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,16 +42,16 @@ internal fun SavedWarmUpsLink(warmUps: List<Recipe>, onOpen: () -> Unit) {
             Icon(Icons.Default.SelfImprovement, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Saved warm-ups (${warmUps.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(t("Saved warm-ups ({0})", warmUps.size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "For " + muscles.joinToString(", "),
+                    t("For {0}", muscles.joinToString(", ")),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(Icons.Default.ChevronRight, "Show saved warm-ups")
+            Icon(Icons.Default.ChevronRight, t("Show saved warm-ups"))
         }
     }
 }
@@ -61,7 +62,7 @@ internal fun SavedWarmUpsDialog(warmUps: List<Recipe>, onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Saved warm-ups") },
+        title = { Text(t("Saved warm-ups")) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 warmUps.forEach { r ->
@@ -79,14 +80,14 @@ internal fun SavedWarmUpsDialog(warmUps: List<Recipe>, onDismiss: () -> Unit) {
                                 )
                                 if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            if (r.favourite) Icon(Icons.Default.Star, "Favourite", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                            if (r.favourite) Icon(Icons.Default.Star, t("Favourite"), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(8.dp))
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, t("Open"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Close")) } },
     )
 }

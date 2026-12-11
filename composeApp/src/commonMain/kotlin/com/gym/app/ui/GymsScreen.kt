@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -216,7 +217,7 @@ private fun GymEditorDialog(
                 enabled = name.isNotBlank(),
             ) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 
     if (confirmDelete) {
@@ -252,7 +253,7 @@ fun ChooseGymDialog(
             }
         },
         confirmButton = { TextButton(onClick = { onChoose(selected) }) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 

@@ -397,7 +397,7 @@ fun gripKey(grip: String?): String? = grip?.trim()?.lowercase()?.takeIf { it.isN
 
 /** "Cable curl (single handle, one side)": the name plus whatever makes it a different version. */
 fun exerciseLabel(name: String, oneSide: Boolean = false, grip: String? = null, hold: Boolean = false): String {
-    val extra = listOfNotNull(gripKey(grip), "one side".takeIf { oneSide }, "hold".takeIf { hold })
+    val extra = listOfNotNull(gripKey(grip), t("one side").takeIf { oneSide }, t("hold").takeIf { hold })
     return if (extra.isEmpty()) name else "$name (${extra.joinToString(", ")})"
 }
 

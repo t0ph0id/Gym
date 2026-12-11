@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * "Same machine": tick the setups (gym · brand) that are the identical machine, so their progress,
+ * t("Same machine"): tick the setups (gym · brand) that are the identical machine, so their progress,
  * bests and last weights count as one. [options] are setup keys with their labels; [linked] the
  * ones linked now. Fewer than two ticked unlinks them.
  */
@@ -36,11 +37,11 @@ fun SameMachineDialog(
     var checked by remember { mutableStateOf(linked) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Same machine") },
+        title = { Text(t("Same machine")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Tick where $exercise is on the identical machine. Their progress, bests and last weights are then shared.",
+                    t("Tick where {0} is on the identical machine. Their progress, bests and last weights are then shared.", exercise),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -55,9 +56,9 @@ fun SameMachineDialog(
         },
         confirmButton = {
             Button(onClick = { onSave(checked); onDismiss() }, enabled = checked != linked) {
-                Text(if (checked.size < 2 && linked.size >= 2) "Unlink" else "Save")
+                Text(if (checked.size < 2 && linked.size >= 2) t("Unlink") else t("Save"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }

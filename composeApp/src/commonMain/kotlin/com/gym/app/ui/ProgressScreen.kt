@@ -1,5 +1,7 @@
 package com.gym.app.ui
 
+import com.gym.app.tn
+import com.gym.app.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,10 +80,10 @@ import com.gym.app.formatDateTime
 import com.gym.app.formatDuration
 import com.gym.app.formatWeight
 
-fun setsLabel(n: Int): String = if (n == 1) "1 set" else "$n sets"
+fun setsLabel(n: Int): String = tn(n, "1 set", "{0} sets")
 
 /** "12 sets", "12.5 sets": muscle counts can have halves, from sets that also worked a muscle. */
-fun setsLabel(n: Double): String = if (n == 1.0) "1 set" else "${formatSets(n)} sets"
+fun setsLabel(n: Double): String = if (n == 1.0) t("1 set") else t("{0} sets", formatSets(n))
 
 /** "12" or "12.5". */
 fun formatSets(n: Double): String = formatWeight(kotlin.math.round(n * 10) / 10)
@@ -384,7 +386,7 @@ fun WorkoutSummary(vm: GymViewModel, workout: Workout, sets: List<WorkoutSet>, m
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "Summary · ${formatDuration(workout.startedAt, end)}",
+                t("Summary") + " · ${formatDuration(workout.startedAt, end)}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -406,7 +408,7 @@ fun WorkoutSummary(vm: GymViewModel, workout: Workout, sets: List<WorkoutSet>, m
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.EmojiEvents, null, Modifier.size(16.dp), tint = accent)
                         Spacer(Modifier.width(4.dp))
-                        Text("New best: " + names.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                        Text(t("New best:") + " " + names.joinToString(", "), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -434,11 +436,11 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
             val margin = 30 * 60_000L
             val sessions = platform.healthSessions(workout.startedAt - margin, end + margin, ask = true)
             if (sessions == null) {
-                note = "Gym isn't allowed to read ${platform.healthStoreName}."
+                note = t("Gym isn't allowed to read {0}.", platform.healthStoreName)
             } else {
                 val range = visitRange(workout.startedAt, end, sessions, margin)
                 val found = platform.healthStats(range.first, range.last)
-                if (found == null || found.isEmpty) note = "Nothing from your watch yet. It can take a few minutes to sync."
+                if (found == null || found.isEmpty) note = t("Nothing from your watch yet. It can take a few minutes to sync.")
                 else vm.saveWorkoutHealth(workout, found)
             }
             busy = false
@@ -449,12 +451,12 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
         Icon(Icons.Default.FavoriteBorder, null, Modifier.size(16.dp), tint = accent)
         Spacer(Modifier.width(4.dp))
         Text(
-            stats?.label(withMax = true) ?: "Calories & heart rate",
+            stats?.label(withMax = true) ?: t("Calories & heart rate"),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )
         if (canRead) {
-            TextButton(onClick = ::fetch, enabled = !busy) { Text(if (stats == null) "Add from ${platform.healthAppName}" else "Update") }
+            TextButton(onClick = ::fetch, enabled = !busy) { Text(if (stats == null) t("Add from {0}", platform.healthAppName) else t("Update")) }
         }
     }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

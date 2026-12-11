@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.runtime.collectAsState
 import com.gym.app.formatWeight
 import com.gym.app.gymLevel
@@ -56,7 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 
 /* An exercise's setup line and dialog (type, brand, gym) and per-person machine notes. */
 
-/** "Wide grip · One side · gym80 · at Hotel gym", or a faint "Setup" prompt when nothing is set. */
+/** "Wide grip · One side · gym80 · at Hotel gym", or a faint t("Setup") prompt when nothing is set. */
 @Composable
 internal fun SetupLine(
     oneSide: Boolean,
@@ -68,7 +69,7 @@ internal fun SetupLine(
     sameAs: String? = null,
     onClick: () -> Unit,
 ) {
-    val parts = listOfNotNull(grip, "One side".takeIf { oneSide }, "Hold".takeIf { hold }, brand, otherGym?.let { "at $it" }, sameAs?.let { "same as $it" })
+    val parts = listOfNotNull(grip, t("One side").takeIf { oneSide }, t("Hold").takeIf { hold }, brand, otherGym?.let { t("at {0}", it) }, sameAs?.let { t("same as {0}", it) })
     Row(
         Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +83,7 @@ internal fun SetupLine(
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            parts.joinToString(" · ").ifEmpty { "Setup" },
+            parts.joinToString(" · ").ifEmpty { t("Setup") },
             style = MaterialTheme.typography.labelMedium,
             color = if (parts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             else MaterialTheme.colorScheme.tertiary,
@@ -108,7 +109,7 @@ internal fun ExerciseSetupDialog(
     var brand by remember { mutableStateOf(exercise.brand) }
     val brandOptions = remember(gymId, gyms) { vm.gyms.brandOptions(gymId) }
 
-    // "Same machine as": where you've done it at other gyms (machines only; free weights are shared anyway).
+    // t("Same machine as"): where you've done it at other gyms (machines only; free weights are shared anyway).
     val memory by vm.memory.collectAsState()
     val links = vm.machineLinks()
     val key = weightKeys(exercise.name, gymId, brand, oneSide, grip.trim().ifEmpty { null }, hold).first()
@@ -121,44 +122,44 @@ internal fun ExerciseSetupDialog(
         title = { Text(exercise.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Grip or handle", style = MaterialTheme.typography.labelLarge)
+                Text(t("Grip or handle"), style = MaterialTheme.typography.labelLarge)
                 GripChooser(grip) { grip = it }
-                Text("Type", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                Text(t("Type"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // One side counts reps; a hold counts seconds held.
-                    FilterChip(!oneSide && !hold, onClick = { oneSide = false; hold = false }, label = { Text("Normal") })
-                    FilterChip(oneSide, onClick = { oneSide = true; hold = false }, label = { Text("One side") })
-                    FilterChip(hold, onClick = { hold = true; oneSide = false }, label = { Text("Hold") })
+                    FilterChip(!oneSide && !hold, onClick = { oneSide = false; hold = false }, label = { Text(t("Normal")) })
+                    FilterChip(oneSide, onClick = { oneSide = true; hold = false }, label = { Text(t("One side")) })
+                    FilterChip(hold, onClick = { hold = true; oneSide = false }, label = { Text(t("Hold")) })
                 }
-                Text("Machine brand", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                Text(t("Machine brand"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(brand == null, onClick = { brand = null }, label = { Text("Not set") })
+                    FilterChip(brand == null, onClick = { brand = null }, label = { Text(t("Not set")) })
                     brandOptions.forEach { b ->
                         FilterChip(brand == b, onClick = { brand = b }, label = { Text(b) })
                     }
                 }
                 if (gyms.size > 1) {
-                    Text("Done at", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    Text(t("Done at"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                     gyms.forEach { g ->
                         GymRadioRow(
-                            g.copy(name = if (g.id == workoutGymId) "${g.name} (this workout)" else g.name),
+                            g.copy(name = if (g.id == workoutGymId) t("{0} (this workout)", g.name) else g.name),
                             gymId == g.id,
                         ) { gymId = g.id }
                     }
                 }
                 if (elsewhere.isNotEmpty()) {
-                    Text("Same machine as", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                    GymRadioRow(GymLocation(id = "", name = "Not linked"), sameAs == null) { sameAs = null }
+                    Text(t("Same machine as"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    GymRadioRow(GymLocation(id = "", name = t("Not linked")), sameAs == null) { sameAs = null }
                     elsewhere.forEach { (k, perf) ->
                         val parts = k.split("@")
                         val brandName = parts.getOrNull(2)?.let { b -> vm.gyms.brandOptions(parts[1]).firstOrNull { it.equals(b, ignoreCase = true) } ?: b }
                         val top = perf.sets.mapNotNull { it.weight }.maxOrNull()
-                        val label = listOfNotNull(vm.gymName(parts[1]), brandName, top?.let { "last ${formatWeight(it)} kg" }).joinToString(" · ")
+                        val label = listOfNotNull(vm.gymName(parts[1]), brandName, top?.let { t("last {0} kg", formatWeight(it)) }).joinToString(" · ")
                         GymRadioRow(GymLocation(id = k, name = label), sameAs == k) { sameAs = k }
                     }
                 }
                 Text(
-                    "Weights are remembered separately for each grip, gym, brand and type, unless it's the same machine as at another gym.",
+                    t("Weights are remembered separately for each grip, gym, brand and type, unless it's the same machine as at another gym."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -169,9 +170,9 @@ internal fun ExerciseSetupDialog(
             TextButton(onClick = {
                 val changed = sameAs != linkedNow
                 onSave(gymId, brand, oneSide, hold, grip.trim().ifEmpty { null }, sameAs.takeIf { changed }, changed && sameAs == null)
-            }) { Text("Save") }
+            }) { Text(t("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -184,7 +185,7 @@ internal fun GripChooser(grip: String, exclude: String? = null, onChange: (Strin
         mutableStateOf(grip.takeIf { g -> g.isNotBlank() && GRIP_SUGGESTIONS.none { it.equals(g.trim(), ignoreCase = true) } }.orEmpty())
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (exclude == null) FilterChip(grip.isBlank(), onClick = { other = ""; onChange("") }, label = { Text("Not set") })
+        if (exclude == null) FilterChip(grip.isBlank(), onClick = { other = ""; onChange("") }, label = { Text(t("Not set")) })
         GRIP_SUGGESTIONS.filterNot { it.equals(exclude, ignoreCase = true) }.forEach { g ->
             FilterChip(other.isBlank() && grip.trim().equals(g, ignoreCase = true), onClick = { other = ""; onChange(g) }, label = { Text(g) })
         }
@@ -192,37 +193,37 @@ internal fun GripChooser(grip: String, exclude: String? = null, onChange: (Strin
     OutlinedTextField(
         value = other,
         onValueChange = { other = it.take(30); onChange(other) },
-        placeholder = { Text("Other, e.g. Close-grip bar") },
+        placeholder = { Text(t("Other, e.g. Close-grip bar")) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
-/** "Add another grip": picks the grip for a second round of [exercise] (anything but its current one). */
+/** t("Add another grip"): picks the grip for a second round of [exercise] (anything but its current one). */
 @Composable
 internal fun AnotherGripDialog(name: String, currentGrip: String?, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var grip by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add another grip") },
+        title = { Text(t("Add another grip")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Adds $name again below, with its own weights." +
-                        if (currentGrip == null) " Set this one's grip from its setup line too." else "",
+                    t("Adds {0} again below, with its own weights.", name) +
+                        if (currentGrip == null) " " + t("Set this one's grip from its setup line too.") else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 GripChooser(grip, exclude = currentGrip ?: "") { grip = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(grip) }, enabled = grip.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onAdd(grip) }, enabled = grip.isNotBlank()) { Text(t("Add")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
-/** One line under a person's name: their saved machine settings, or a faint "Add note". */
+/** One line under a person's name: their saved machine settings, or a faint t("Add note"). */
 @Composable
 internal fun NoteLine(note: String?, onClick: () -> Unit) {
     Row(
@@ -237,7 +238,7 @@ internal fun NoteLine(note: String?, onClick: () -> Unit) {
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            note ?: "Add note",
+            note ?: t("Add note"),
             style = MaterialTheme.typography.labelSmall,
             color = if (note != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             maxLines = 1,
@@ -264,22 +265,22 @@ internal fun NoteDialog(title: String, subtitle: String, initial: String, onDism
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.copy(text = it.text.take(120)) },
-                    placeholder = { Text("e.g. seat 4, back pad 2, handles middle") },
+                    placeholder = { Text(t("e.g. seat 4, back pad 2, handles middle")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 Text(
-                    "Saved for this machine at this gym, and shown every time.",
+                    t("Saved for this machine at this gym, and shown every time."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text.text) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(text.text) }) { Text(t("Save")) } },
         dismissButton = {
             Row {
-                if (initial.isNotEmpty()) TextButton(onClick = { onSave("") }) { Text("Clear") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (initial.isNotEmpty()) TextButton(onClick = { onSave("") }) { Text(t("Clear")) }
+                TextButton(onClick = onDismiss) { Text(t("Cancel")) }
             }
         },
     )

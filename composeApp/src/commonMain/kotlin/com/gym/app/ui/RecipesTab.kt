@@ -137,7 +137,7 @@ fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, all: List<Recipe>)
 }
 
 /** "Shoulders", "Full body & cardio" for a stored [Muscle] name. */
-internal fun muscleLabel(name: String): String = Muscle.entries.firstOrNull { it.name == name }?.label ?: name
+internal fun muscleLabel(name: String): String = Muscle.entries.firstOrNull { it.name == name }?.let { com.gym.app.muscleName(it) } ?: name
 
 @Composable
 private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {

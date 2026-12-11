@@ -1,5 +1,7 @@
 package com.gym.app.ui
 
+import com.gym.app.tn
+import com.gym.app.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,8 +62,8 @@ import kotlinx.coroutines.launch
 
 /** "4 moves · 3 rounds · 10 min" */
 fun Circuit.summary(): String =
-    (if (exercises.size == 1) "1 move" else "${exercises.size} moves") +
-        (if (rounds > 1) " · $rounds rounds" else "") +
+    tn(exercises.size, "1 move", "{0} moves") +
+        (if (rounds > 1) " · " + t("{0} rounds", rounds) else "") +
         (if (totalMinutes > 0) " · $totalMinutes min" else "")
 
 /** Moves that get a minutes button: cardio, and your own moves (which have no kind). */
@@ -91,7 +93,7 @@ fun CircuitEditor(
             } else {
                 // Rounds only mean something for a circuit of several moves (or one already set).
                 if (circuit.exercises.size > 1 || circuit.rounds > 1) {
-                    Stepper("Rounds", circuit.rounds, 1..10) { onChange(circuit.copy(rounds = it)) }
+                    Stepper(t("Rounds"), circuit.rounds, 1..10) { onChange(circuit.copy(rounds = it)) }
                 }
                 circuit.exercises.forEachIndexed { i, name ->
                     CircuitRow(
@@ -103,15 +105,15 @@ fun CircuitEditor(
                     ) {
                         if (i > 0) IconButton(onClick = {
                             onChange(circuit.copy(exercises = circuit.exercises.toMutableList().apply { add(i - 1, removeAt(i)) }))
-                        }) { Icon(Icons.Default.ArrowUpward, "Move $name up") }
-                        IconButton(onClick = { onChange(circuit.without(i)) }) { Icon(Icons.Default.Close, "Remove $name") }
+                        }) { Icon(Icons.Default.ArrowUpward, t("Move {0} up", name)) }
+                        IconButton(onClick = { onChange(circuit.without(i)) }) { Icon(Icons.Default.Close, t("Remove {0}", name)) }
                     }
                 }
             }
             TextButton(onClick = onAdd) {
                 Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (circuit.isEmpty) "Add ${title.lowercase()}" else "Add more")
+                Text(if (circuit.isEmpty) t("Add {0}", title.lowercase()) else t("Add more"))
             }
         }
     }
@@ -202,7 +204,7 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
                 OutlinedTextField(
                     value = text,
                     onValueChange = { v -> text = v.copy(text = v.text.filter(Char::isDigit).take(3)) },
-                    label = { Text("Minutes") },
+                    label = { Text(t("Minutes")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (value != null) onSave(value, null) }),
@@ -226,9 +228,9 @@ private fun MinutesDialog(name: String, minutes: Int?, healthWindow: LongRange?,
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value, null) }, enabled = value != null) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(value, null) }, enabled = value != null) { Text(t("Save")) } },
         dismissButton = {
-            TextButton(onClick = { if (minutes != null) onSave(null, null) else onDismiss() }) { Text(if (minutes != null) "Clear" else "Cancel") }
+            TextButton(onClick = { if (minutes != null) onSave(null, null) else onDismiss() }) { Text(if (minutes != null) t("Clear") else t("Cancel")) }
         },
     )
 }
@@ -245,16 +247,16 @@ private fun HealthSessions(
     onPick: (HealthSession) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("From $storeName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("From {0}", storeName), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             !allowed -> OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.FavoriteBorder, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Use my $appName sessions")
+                Text(t("Use my {0} sessions", appName))
             }
-            sessions == null -> Text("Loading…", style = MaterialTheme.typography.bodySmall)
+            sessions == null -> Text(t("Loading…"), style = MaterialTheme.typography.bodySmall)
             sessions.isEmpty() -> Text(
-                "Nothing since ${formatTime(since)}. Your watch's app can take a few minutes to sync.",
+                t("Nothing since {0}. Your watch's app can take a few minutes to sync.", formatTime(since)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -294,8 +296,8 @@ private fun HealthSessions(
 internal fun CardioSuggestions(extras: List<CardioExtra>, onAdd: (CardioExtra) -> Unit, onDismiss: (CardioExtra) -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 4.dp, end = 4.dp)) {
-            val source = extras.firstNotNullOfOrNull { it.session.source } ?: "your watch"
-            Text("Cardio from $source", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            val source = extras.firstNotNullOfOrNull { it.session.source } ?: t("your watch")
+            Text(t("Cardio from {0}", source), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             extras.forEach { e ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -306,8 +308,8 @@ internal fun CardioSuggestions(extras: List<CardioExtra>, onAdd: (CardioExtra) -
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { onAdd(e) }) { Text(if (e.warmUp) "Add to warm-up" else "Add to cool-down") }
-                    IconButton(onClick = { onDismiss(e) }) { Icon(Icons.Default.Close, "Not part of this workout", Modifier.size(18.dp)) }
+                    TextButton(onClick = { onAdd(e) }) { Text(if (e.warmUp) t("Add to warm-up") else t("Add to cool-down")) }
+                    IconButton(onClick = { onDismiss(e) }) { Icon(Icons.Default.Close, t("Not part of this workout"), Modifier.size(18.dp)) }
                 }
             }
         }
@@ -320,7 +322,7 @@ fun CircuitSummary(title: String, circuit: Circuit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                title + if (circuit.rounds > 1) " · ${circuit.rounds} rounds" else "",
+                title + if (circuit.rounds > 1) " · " + t("{0} rounds", circuit.rounds) else "",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )

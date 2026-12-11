@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,7 @@ internal fun PersonLabel(name: String, accent: Color) {
 internal fun SetHeader(hold: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.width(14.dp))
-        listOf("kg" to 1.25f, (if (hold) "secs" else "reps") to 1f).forEach { (label, weight) ->
+        listOf("kg" to 1.25f, (if (hold) t("secs") else t("reps")) to 1f).forEach { (label, weight) ->
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
@@ -81,7 +82,7 @@ internal fun SetHeader(hold: Boolean = false) {
 @Composable
 internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolean = false, onChange: (WorkoutSet) -> Unit) {
     // U11: TalkBack reads e.g. "Chris, set 2, weight in kilos, 80".
-    val who = "$person, set ${set.order + 1}"
+    val who = t("{0}, set {1}", person, set.order + 1)
     val haptics = LocalHapticFeedback.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -94,7 +95,7 @@ internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolea
             value = formatWeight(set.weight),
             onValueChange = { onChange(set.copy(weight = parseWeight(it))) },
             placeholder = "kg",
-            label = "$who, weight in kilos",
+            label = t("{0}, weight in kilos", who),
             decimal = true,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1.25f),
@@ -102,8 +103,8 @@ internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolea
         NumberField(
             value = set.reps?.toString().orEmpty(),
             onValueChange = { onChange(set.copy(reps = it.toIntOrNull())) },
-            placeholder = if (hold) "secs" else "reps",
-            label = if (hold) "$who, seconds held" else "$who, reps",
+            placeholder = if (hold) t("secs") else t("reps"),
+            label = if (hold) t("{0}, seconds held", who) else t("{0}, reps", who),
             decimal = false,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1f),
@@ -120,7 +121,7 @@ internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolea
         ) {
             Icon(
                 Icons.Default.Check,
-                contentDescription = if (set.done) "$who done. Tap to untick" else "$who: mark done",
+                contentDescription = if (set.done) t("{0} done. Tap to untick", who) else t("{0}: mark done", who),
                 tint = if (set.done) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(22.dp),
             )
