@@ -151,3 +151,27 @@ fun rankDays(
     val top = ranked.firstOrNull()?.takeIf { points.isNotEmpty() && it.resting.isEmpty() && it.muscles.isNotEmpty() } ?: return ranked
     return listOf(top.copy(reason = t("least trained"))) + ranked.drop(1)
 }
+
+/**
+ * A plan name from what its exercises mainly work, like the names people give their days:
+ * "Chest & Triceps", "Legs, Glutes & Core"; four or more main muscles make "Full body", and only
+ * cardio or unknown exercises make "Cardio" or "Workout". A name already in [taken] gets " 2", " 3"…
+ */
+fun planNameFor(exerciseNames: List<String>, own: Map<String, Muscle> = emptyMap(), taken: Collection<String> = emptyList()): String {
+    val regions = exerciseNames.mapNotNull { targetOf(it, own)?.region ?: muscleOf(it, own) }
+    val planned = regions.filter { it in PLANNED_MUSCLES }
+    val counts = planned.groupingBy { it }.eachCount()
+    val main = counts.entries.filter { it.value * 4 >= planned.size }
+        .sortedWith(compareByDescending<Map.Entry<Muscle, Int>> { it.value }.thenBy { PLANNED_MUSCLES.indexOf(it.key) })
+        .map { it.key }
+    val names = main.map { muscleName(it) }
+    val base = when {
+        main.isEmpty() -> if (Muscle.FullBody in regions) t("Cardio") else t("Workout")
+        main.size >= 4 -> t("Full body")
+        main.size == 1 -> names[0]
+        else -> t("{0} & {1}", names.dropLast(1).joinToString(", "), names.last())
+    }
+    val used = taken.map { it.trim().lowercase() }.toSet()
+    if (base.lowercase() !in used) return base
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it.lowercase() !in used }
+}

@@ -41,6 +41,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.gym.app.t
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -144,6 +146,13 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
                     placeholder = { Text("e.g. Push day") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    trailingIcon = {
+                        // Names it after the muscles its exercises work, e.g. "Chest & Triceps".
+                        IconButton(
+                            onClick = { name = vm.planName(exercises.map { it.name }.filter { it.isNotBlank() }, original?.id) },
+                            enabled = exercises.any { it.name.isNotBlank() },
+                        ) { Icon(Icons.Default.AutoAwesome, contentDescription = t("Name it for me")) }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

@@ -282,6 +282,13 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         )
     }
 
+    /** A name for a plan with these exercises ([planNameFor]), not clashing with my other plans. */
+    fun planName(exerciseNames: List<String>, planId: String?): String = planNameFor(
+        exerciseNames,
+        own = ownExercises.list.value.associate { exerciseKey(it.name) to it.toCatalog().muscle },
+        taken = plans.value.filter { it.id != planId }.map { it.name },
+    )
+
     /** Saves a suggested plan to the Plans list (it stays on Home, unlike [savePlan]). */
     fun saveSuggestedPlan(plan: Plan) {
         val pid = currentPid
