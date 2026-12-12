@@ -64,6 +64,7 @@ import com.gym.app.muscleName
 import com.gym.app.BalancePeriod
 import com.gym.app.muscleBalance
 import com.gym.app.Muscle
+import com.gym.app.MuscleLoad
 import com.gym.app.progressRows
 import com.gym.app.toCatalog
 import com.gym.app.topText
@@ -104,10 +105,10 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
         // Your own balance: with both of you, each muscle would show whoever trained it least.
-        val heat = remember(points, own, ownAlso) {
-            muscleBalance(points, listOf(vm.uid), now, BalancePeriod.Eight, own, ownAlso)?.loads?.let(::heatOf).orEmpty()
+        val loads = remember(points, own, ownAlso) {
+            muscleBalance(points, listOf(vm.uid), now, BalancePeriod.Eight, own, ownAlso)?.loads.orEmpty()
         }
-        BalanceCard(heat, onBalance)
+        BalanceCard(loads, onBalance)
         SummaryCard(
             bests = summary.bests, up = summary.up, new = summary.new,
             showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
@@ -134,7 +135,8 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
 
 /** Opens Muscle balance: the sets per muscle that Suggest a plan works from, as a chart. */
 @Composable
-private fun BalanceCard(heat: Map<Muscle, Float>, onClick: () -> Unit) {
+private fun BalanceCard(loads: List<MuscleLoad>, onClick: () -> Unit) {
+    val heat = remember(loads) { heatOf(loads) }
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (heat.isEmpty()) {
@@ -150,7 +152,9 @@ private fun BalanceCard(heat: Map<Muscle, Float>, onClick: () -> Unit) {
                     if (heat.isEmpty()) t("Sets per muscle and per week") else t("Last 8 weeks: the warmer, the more sets"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                heat.filterKeys { it != Muscle.Core }.minByOrNull { it.value }?.let { (m, _) ->
+                // As Suggest a plan sees it: the least trained muscle (core left out; it's rarely planned).
+                loads.filter { it.muscle != Muscle.Core }.minByOrNull { it.sets }?.takeIf { heat.isNotEmpty() }?.let { l ->
+                    val m = l.muscle
                     Text(t("Least trained: {0}", muscleName(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }

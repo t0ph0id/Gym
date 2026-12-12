@@ -27,15 +27,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gym.app.MuscleLoad
-import com.gym.app.Muscle
-import com.gym.app.muscleName
+import com.gym.app.Target
 import com.gym.app.t
 import androidx.compose.foundation.background
 
-/** How warm each muscle is: its sets over the best trained muscle's, 0 for none. */
-fun heatOf(loads: List<MuscleLoad>): Map<Muscle, Float> {
-    val max = loads.maxOfOrNull { it.sets }?.takeIf { it > 0 } ?: return emptyMap()
-    return loads.associate { it.muscle to (it.sets / max).toFloat() }
+/** How warm each part is (quads, lats, side delts…): its sets over the best trained part's, 0 for none. */
+fun heatOf(loads: List<MuscleLoad>): Map<Target, Float> {
+    val parts = loads.flatMap { it.targets }
+    val max = parts.maxOfOrNull { it.sets }?.takeIf { it > 0 } ?: return emptyMap()
+    return parts.associate { it.target to (it.sets / max).toFloat() }
 }
 
 private val COOL = Color(0xFFFFE9A8)
@@ -47,15 +47,15 @@ fun heatColor(heat: Float): Color =
     if (heat < 0.5f) lerp(COOL, WARM, heat / 0.5f) else lerp(WARM, HOT, (heat - 0.5f) / 0.5f)
 
 /**
- * The body from the front and the back, each muscle coloured by [heat] (see [heatColor]); muscles
- * with no sets are plain. Legs are quads and shins in front, hamstrings and calves behind.
+ * The body from the front and the back, each part coloured by [heat] (see [heatColor]); parts with no
+ * sets are plain. Forearms, hands, knees and feet aren't tracked, so they're always plain.
  */
 @Composable
-fun BodyHeatMap(heat: Map<Muscle, Float>, modifier: Modifier = Modifier, showLabels: Boolean = true) {
+fun BodyHeatMap(heat: Map<Target, Float>, modifier: Modifier = Modifier, showLabels: Boolean = true) {
     val blank = MaterialTheme.colorScheme.surfaceContainerHighest
     val skin = MaterialTheme.colorScheme.outlineVariant
-    fun fill(m: Muscle): Color = heat[m]?.takeIf { it > 0f }?.let(::heatColor) ?: blank
-    val described = heat.entries.sortedBy { it.value }.joinToString(", ") { "${muscleName(it.key)} ${(it.value * 100).toInt()}%" }
+    fun fill(m: Target): Color = heat[m]?.takeIf { it > 0f }?.let(::heatColor) ?: blank
+    val described = heat.entries.sortedBy { it.value }.joinToString(", ") { "${t(it.key.label)} ${(it.value * 100).toInt()}%" }
     Column(modifier.semantics { contentDescription = t("Muscle heat map: {0}", described) }, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Figure(t("Front view"), showLabels) { drawFront(::fill, skin) }
@@ -126,37 +126,45 @@ private fun DrawScope.frame(skin: Color) {
     box(skin, 52f, 199f, 63f, 206f, 3f)
 }
 
-private fun DrawScope.drawFront(fill: (Muscle) -> Color, skin: Color) {
+private fun DrawScope.drawFront(fill: (Target) -> Color, skin: Color) {
     frame(skin)
-    oval(fill(Muscle.Shoulders), 28f, 38f, 9f, 8f)          // front delts
-    oval(fill(Muscle.Shoulders), 72f, 38f, 9f, 8f)
-    box(fill(Muscle.Chest), 35f, 31f, 49.2f, 51f, 6f)        // pecs
-    box(fill(Muscle.Chest), 50.8f, 31f, 65f, 51f, 6f)
-    box(fill(Muscle.Biceps), 17f, 46f, 27f, 72f)             // biceps
-    box(fill(Muscle.Biceps), 73f, 46f, 83f, 72f)
-    box(fill(Muscle.Core), 38f, 53f, 62f, 92f, 6f)           // abs
-    poly(fill(Muscle.Legs), 35f, 94f, 49f, 100f, 48f, 140f, 38f, 140f)  // quads
-    poly(fill(Muscle.Legs), 65f, 94f, 51f, 100f, 52f, 140f, 62f, 140f)
-    box(fill(Muscle.Legs), 39f, 152f, 47f, 197f)             // shins
-    box(fill(Muscle.Legs), 53f, 152f, 61f, 197f)
+    oval(fill(Target.SideDelts), 25f, 39f, 7f, 8f)              // side delts, the outer cap
+    oval(fill(Target.SideDelts), 75f, 39f, 7f, 8f)
+    oval(fill(Target.FrontDelts), 31f, 37f, 6f, 7.5f)           // front delts
+    oval(fill(Target.FrontDelts), 69f, 37f, 6f, 7.5f)
+    box(fill(Target.Chest), 36f, 31f, 49.2f, 51f, 6f)           // pecs
+    box(fill(Target.Chest), 50.8f, 31f, 64f, 51f, 6f)
+    box(fill(Target.Biceps), 17f, 48f, 27f, 72f)                // biceps
+    box(fill(Target.Biceps), 73f, 48f, 83f, 72f)
+    box(fill(Target.Core), 38f, 53f, 62f, 92f, 6f)              // abs
+    poly(fill(Target.Quads), 35f, 94f, 46f, 99f, 46f, 140f, 38f, 140f)       // quads
+    poly(fill(Target.Quads), 65f, 94f, 54f, 99f, 54f, 140f, 62f, 140f)
+    poly(fill(Target.Adductors), 47f, 100f, 49.2f, 100f, 49.2f, 124f, 47f, 130f)  // inner thigh
+    poly(fill(Target.Adductors), 53f, 100f, 50.8f, 100f, 50.8f, 124f, 53f, 130f)
+    oval(fill(Target.Calves), 41f, 170f, 3.5f, 15f)             // calves, seen from the front
+    oval(fill(Target.Calves), 59f, 170f, 3.5f, 15f)
+    box(skin, 43f, 152f, 47f, 197f, 2f)                         // shins (not tracked)
+    box(skin, 53f, 152f, 57f, 197f, 2f)
 }
 
-private fun DrawScope.drawBack(fill: (Muscle) -> Color, skin: Color) {
+private fun DrawScope.drawBack(fill: (Target) -> Color, skin: Color) {
     frame(skin)
-    poly(fill(Muscle.Back), 40f, 28f, 60f, 28f, 66f, 38f, 34f, 38f)        // traps / upper back
-    oval(fill(Muscle.Shoulders), 28f, 38f, 9f, 8f)                          // rear delts
-    oval(fill(Muscle.Shoulders), 72f, 38f, 9f, 8f)
-    poly(fill(Muscle.Back), 35f, 40f, 49.2f, 40f, 49.2f, 70f, 40f, 66f)    // lats
-    poly(fill(Muscle.Back), 65f, 40f, 50.8f, 40f, 50.8f, 70f, 60f, 66f)
-    box(fill(Muscle.Back), 41f, 71f, 59f, 86f, 4f)                         // lower back
-    box(fill(Muscle.Triceps), 17f, 46f, 27f, 72f)                          // triceps
-    box(fill(Muscle.Triceps), 73f, 46f, 83f, 72f)
-    box(fill(Muscle.Glutes), 36f, 88f, 49.2f, 108f, 7f)                    // glutes
-    box(fill(Muscle.Glutes), 50.8f, 88f, 64f, 108f, 7f)
-    box(fill(Muscle.Legs), 37f, 110f, 48f, 140f)                           // hamstrings
-    box(fill(Muscle.Legs), 52f, 110f, 63f, 140f)
-    oval(fill(Muscle.Legs), 43f, 168f, 5.5f, 16f)                          // calves
-    oval(fill(Muscle.Legs), 57f, 168f, 5.5f, 16f)
-    box(fill(Muscle.Legs), 40f, 180f, 46f, 197f, 3f)
-    box(fill(Muscle.Legs), 54f, 180f, 60f, 197f, 3f)
+    poly(fill(Target.UpperBack), 40f, 28f, 60f, 28f, 66f, 38f, 58f, 50f, 42f, 50f, 34f, 38f)  // traps, rhomboids
+    oval(fill(Target.SideDelts), 25f, 39f, 7f, 8f)              // side delts
+    oval(fill(Target.SideDelts), 75f, 39f, 7f, 8f)
+    oval(fill(Target.RearDelts), 31f, 37f, 6f, 7.5f)            // rear delts
+    oval(fill(Target.RearDelts), 69f, 37f, 6f, 7.5f)
+    poly(fill(Target.Lats), 35f, 40f, 41f, 51f, 49.2f, 52f, 49.2f, 70f, 40f, 66f)   // lats
+    poly(fill(Target.Lats), 65f, 40f, 59f, 51f, 50.8f, 52f, 50.8f, 70f, 60f, 66f)
+    box(fill(Target.LowerBack), 41f, 71f, 59f, 86f, 4f)         // lower back
+    box(fill(Target.Triceps), 17f, 48f, 27f, 72f)               // triceps
+    box(fill(Target.Triceps), 73f, 48f, 83f, 72f)
+    box(fill(Target.Glutes), 36f, 88f, 49.2f, 108f, 7f)         // glutes
+    box(fill(Target.Glutes), 50.8f, 88f, 64f, 108f, 7f)
+    box(fill(Target.Hamstrings), 37f, 110f, 48f, 140f)          // hamstrings
+    box(fill(Target.Hamstrings), 52f, 110f, 63f, 140f)
+    oval(fill(Target.Calves), 43f, 168f, 5.5f, 16f)             // calves
+    oval(fill(Target.Calves), 57f, 168f, 5.5f, 16f)
+    box(skin, 40f, 182f, 46f, 197f, 3f)                         // ankles
+    box(skin, 54f, 182f, 60f, 197f, 3f)
 }
