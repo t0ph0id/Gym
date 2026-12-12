@@ -205,13 +205,22 @@ class PlanSuggestTest {
     }
 
     @Test
+    fun glutesListAbductorsAsAPart() {
+        val s = suggestPlan(history + point("chris", "Hip abduction machine", 3, 15), listOf("chris"), now, makeId = ::id)!!
+        val glutes = s.loads.first { it.muscle == Muscle.Glutes }
+        assertEquals(listOf(Target.Glutes, Target.Abductors), glutes.targets.map { it.target }.sortedBy { it.ordinal })
+        assertEquals(3.0, glutes.targets.first { it.target == Target.Abductors }.sets)
+        assertEquals(Target.Abductors, targetOf("Banded clamshell", Muscle.Glutes))
+    }
+
+    @Test
     fun everyCatalogueExerciseHasTheRightTarget() {
         val expected = mapOf(
             "Romanian deadlift" to Target.Hamstrings, "Lying leg curl" to Target.Hamstrings, "Good morning" to Target.Hamstrings,
             "Smith stiff-legged deadlift" to Target.Hamstrings, "Kettlebell single-leg deadlift" to Target.Hamstrings,
             "Back squat" to Target.Quads, "Leg press" to Target.Quads, "Leg extension" to Target.Quads, "Walking lunge" to Target.Quads,
             "Standing calf raise" to Target.Calves, "Smith calf raise" to Target.Calves, "Hip adduction machine" to Target.Adductors,
-            "Hip abduction machine" to Target.Glutes, "Hip thrust" to Target.Glutes, "Sumo deadlift" to Target.Glutes,
+            "Hip abduction machine" to Target.Abductors, "Hip thrust" to Target.Glutes, "Sumo deadlift" to Target.Glutes,
             "Deadlift" to Target.LowerBack, "Back extension" to Target.LowerBack, "Rack pull" to Target.LowerBack,
             "Lat pulldown" to Target.Lats, "Pull-up" to Target.Lats, "Straight-arm pulldown" to Target.Lats, "Chin-up" to Target.Lats,
             "Seated cable row" to Target.UpperBack, "Face pull" to Target.UpperBack, "Shrug" to Target.UpperBack, "T-bar row" to Target.UpperBack,

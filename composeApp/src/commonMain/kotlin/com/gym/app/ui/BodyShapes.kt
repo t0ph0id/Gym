@@ -88,8 +88,8 @@ internal val BACK_SHAPES: List<BodyShape> = listOf(
     BodyShape(null, floatArrayOf(18.72f, 79.57f, 22.13f, 77.87f, 20.85f, 84.26f, 9.36f, 102.98f, 6.81f, 108.51f, 5.11f, 104.68f)), // forearm
     BodyShape(Target.Glutes, floatArrayOf(44.68f, 99.57f, 30.21f, 108.51f, 29.79f, 118.72f, 31.49f, 125.96f, 47.23f, 121.28f, 49.36f, 114.89f)), // gluteal
     BodyShape(Target.Glutes, floatArrayOf(55.32f, 99.15f, 51.06f, 114.47f, 52.34f, 120.85f, 68.09f, 125.96f, 69.79f, 119.15f, 69.36f, 108.51f)), // gluteal
-    BodyShape(Target.Glutes, floatArrayOf(48.09f, 122.98f, 44.68f, 122.98f, 41.28f, 125.53f, 45.11f, 144.26f, 48.51f, 135.74f, 48.94f, 129.36f)), // abductor
-    BodyShape(Target.Glutes, floatArrayOf(51.91f, 122.55f, 55.74f, 123.4f, 59.15f, 125.96f, 54.89f, 144.26f, 51.91f, 136.17f, 51.06f, 129.36f)), // abductor
+    BodyShape(Target.Adductors, floatArrayOf(48.09f, 122.98f, 44.68f, 122.98f, 41.28f, 125.53f, 45.11f, 144.26f, 48.51f, 135.74f, 48.94f, 129.36f)), // "abductor" in the library, but it is the inner thigh: adductors from behind
+    BodyShape(Target.Adductors, floatArrayOf(51.91f, 122.55f, 55.74f, 123.4f, 59.15f, 125.96f, 54.89f, 144.26f, 51.91f, 136.17f, 51.06f, 129.36f)), // "abductor" in the library, but it is the inner thigh: adductors from behind
     BodyShape(Target.Hamstrings, floatArrayOf(28.94f, 122.13f, 31.06f, 129.36f, 36.6f, 125.96f, 35.32f, 135.32f, 34.47f, 150.21f, 29.36f, 158.3f, 28.94f, 146.81f, 27.66f, 141.28f, 27.23f, 131.49f)), // hamstring
     BodyShape(Target.Hamstrings, floatArrayOf(71.49f, 121.7f, 69.36f, 128.94f, 63.83f, 125.96f, 65.53f, 136.6f, 66.38f, 150.21f, 71.06f, 158.3f, 71.49f, 147.66f, 72.77f, 142.13f, 73.62f, 131.91f)), // hamstring
     BodyShape(Target.Hamstrings, floatArrayOf(38.72f, 125.53f, 44.26f, 145.96f, 40.43f, 166.81f, 36.17f, 152.77f, 37.02f, 135.32f)), // hamstring

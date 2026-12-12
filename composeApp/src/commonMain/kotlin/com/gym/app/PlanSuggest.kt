@@ -34,6 +34,7 @@ enum class Target(val label: String, val region: Muscle) {
     LowerBack("Lower back", Muscle.Back),
     Chest("Chest", Muscle.Chest),
     Glutes("Glutes", Muscle.Glutes),
+    Abductors("Abductors", Muscle.Glutes),
     FrontDelts("Front delts", Muscle.Shoulders),
     SideDelts("Side delts", Muscle.Shoulders),
     RearDelts("Rear delts", Muscle.Shoulders),
@@ -48,7 +49,7 @@ enum class Target(val label: String, val region: Muscle) {
 }
 
 /**
- * The parts of a group that should stay roughly level; the others (calves, adductors, lower back) get
+ * The parts of a group that should stay roughly level; the others (calves, adductors, abductors, lower back) get
  * plenty of work from the main lifts, so falling behind there isn't a gap worth a plan.
  */
 val MAIN_PARTS: Map<Muscle, List<Target>> = mapOf(
@@ -190,6 +191,7 @@ fun targetOf(name: String, muscle: Muscle?): Target? {
         when {
             has("calf") -> return Target.Calves
             has("adduct") -> return Target.Adductors
+            has("abduct", "clamshell", "band walk", "monster walk", "fire hydrant") -> return Target.Abductors
             has("leg curl", "hamstring", "romanian", "stiff-leg", "stiff leg", "single-leg deadlift", "good morning") -> return Target.Hamstrings
             has("rear delt", "reverse pec", "reverse fly") -> return Target.RearDelts
             has("lateral raise", "side raise", "upright row") -> return Target.SideDelts

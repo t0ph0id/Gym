@@ -167,6 +167,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Calves" to "Gemelos",
     "Hamstrings" to "Isquiotibiales",
     "Adductors" to "Aductores",
+    "Abductors" to "Abductores",
     "Quads" to "Cuádriceps",
     "Lats" to "Dorsales",
     "Upper back" to "Espalda alta",
