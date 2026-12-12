@@ -219,7 +219,7 @@ fun HomeScreen(vm: GymViewModel) {
                     val progress by vm.linkedProgress.collectAsState()
                     ProgressList(
                         vm, progress, hasHistory = history.isNotEmpty(),
-                        onBalance = { vm.navigate(Screen.MuscleBalance(both = vm.hasPartner())) },
+                        onBalance = { vm.navigate(Screen.MuscleBalance(both = false)) }, // the card shows your own balance
                     ) { key -> vm.navigate(Screen.Progress(key)) }
                 }
             } else {

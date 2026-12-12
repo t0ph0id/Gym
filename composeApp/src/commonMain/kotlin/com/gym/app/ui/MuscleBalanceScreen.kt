@@ -127,7 +127,8 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
                     )
                 }
             }
-            item(key = "heat") {
+            // One body: with both of you each muscle would be whoever trained it least, which no one is.
+            if (!both) item(key = "heat") {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BodyHeatMap(heatOf(balance.loads))
                     HeatLegend()
