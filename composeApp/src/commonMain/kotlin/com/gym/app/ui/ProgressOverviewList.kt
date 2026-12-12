@@ -38,7 +38,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,71 +73,118 @@ import com.gym.app.topText
 
 private const val FOLDED_SETTING = "progress_folded"
 
+/** The Progress tab's choices, kept while you switch tabs (and the folded groups across launches). */
+class ProgressUi(private val platform: com.gym.app.AppPlatform) {
+    // Starts on you, like the Muscle balance card above it.
+    var both by mutableStateOf(false)
+    /** "best", "up" or "new" while the summary filters the list. */
+    var filter by mutableStateOf<String?>(null)
+    var query by mutableStateOf("")
+    var folded by mutableStateOf(platform.loadSetting(FOLDED_SETTING)?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet())
+        private set
+
+    fun toggle(group: ProgressGroup) {
+        folded = if (group.name in folded) folded - group.name else folded + group.name
+        platform.saveSetting(FOLDED_SETTING, folded.joinToString(","))
+    }
+}
+
+@Composable
+fun rememberProgressUi(): ProgressUi {
+    val platform = LocalAppPlatform.current
+    return remember(platform) { ProgressUi(platform) }
+}
+
+/** What the Progress tab shows, worked out from the records (only while the tab is open). */
+class ProgressData(
+    val points: List<ProgressPoint>,
+    val members: List<String>,
+    val rows: List<ProgressRow>,
+    val loads: List<MuscleLoad>,
+    val now: Long,
+)
+
 /**
- * Home's Progress tab: this month's summary, a search box, then every exercise grouped by muscle
- * (groups fold away), each with both people's latest top set and how it changed since last time.
+ * Collects the progress records and works out the rows and your muscle balance. Called only while
+ * the Progress tab is showing, so the records aren't synced while you're elsewhere.
  */
 @Composable
-fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onBalance: () -> Unit, onOpen: (exerciseKey: String, variant: String) -> Unit) {
-    if (points.isEmpty()) {
-        // With finished workouts, an empty list just means the records are still loading.
-        if (hasHistory) EmptyState("Loading…", "Getting your progress.")
-        else EmptyState("No progress yet", "Finish a workout and each exercise shows up here with a chart.")
-        return
-    }
-    val platform = LocalAppPlatform.current
-    val members = vm.members()
+fun rememberProgressData(vm: GymViewModel): ProgressData {
+    val points by vm.linkedProgress.collectAsState()
     val ownList by vm.ownExercises.list.collectAsState()
+    val members = vm.members()
     val own = remember(ownList) { ownList.associate { exerciseKey(it.name) to it.toCatalog().muscle } }
+    val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
     val rows = remember(points, members, own) { progressRows(points, members, own) }
-    // Starts on you, like the Muscle balance card above it.
-    var both by rememberSaveable { mutableStateOf(false) }
-    /** "best", "up" or "new" while the summary filters the list. */
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var folded by remember {
-        mutableStateOf(platform.loadSetting(FOLDED_SETTING)?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet())
-    }
     // Refreshed with the records, so a new month is picked up without leaving the tab.
     val now = remember(points) { nowMillis() }
-    val who = if (both && members.size > 1) members else listOf(vm.uid)
-    val summary = remember(rows, who, now) { monthSummary(rows, who, now) }
-    val shown = rows.filter { r ->
-        r.matches(query, vm::gymName) && when (filter) {
-            "best" -> r.hadBest(who, now)
-            "up" -> r.changed(TrendKind.Up, who, now)
-            "new" -> r.changed(TrendKind.New, who, now)
+    // Your own balance: with both of you, each muscle would show whoever trained it least.
+    val loads = remember(points, own, ownAlso) {
+        muscleBalance(points, listOf(vm.uid), now, BalancePeriod.Eight, own, ownAlso)?.loads.orEmpty()
+    }
+    return remember(points, members, rows, loads, now) { ProgressData(points, members, rows, loads, now) }
+}
+
+/**
+ * Home's Progress tab as list items: your muscle balance, this month's summary, a search box, then
+ * every exercise grouped by muscle (groups fold away), each with both people's latest top set and
+ * how it changed since last time. One item per card, so only those on screen are drawn.
+ */
+fun LazyListScope.progressTab(
+    vm: GymViewModel,
+    ui: ProgressUi,
+    data: ProgressData,
+    hasHistory: Boolean,
+    onBalance: () -> Unit,
+    onOpen: (exerciseKey: String, variant: String) -> Unit,
+) {
+    if (data.points.isEmpty()) {
+        item(key = "progress-empty") {
+            // With finished workouts, an empty list just means the records are still loading.
+            if (hasHistory) EmptyState("Loading…", "Getting your progress.")
+            else EmptyState("No progress yet", "Finish a workout and each exercise shows up here with a chart.")
+        }
+        return
+    }
+    val members = data.members
+    val who = if (ui.both && members.size > 1) members else listOf(vm.uid)
+    val filter = ui.filter
+    val shown = data.rows.filter { r ->
+        r.matches(ui.query, vm::gymName) && when (filter) {
+            "best" -> r.hadBest(who, data.now)
+            "up" -> r.changed(TrendKind.Up, who, data.now)
+            "new" -> r.changed(TrendKind.New, who, data.now)
             else -> true
         }
     }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
-        // Your own balance: with both of you, each muscle would show whoever trained it least.
-        val loads = remember(points, own, ownAlso) {
-            muscleBalance(points, listOf(vm.uid), now, BalancePeriod.Eight, own, ownAlso)?.loads.orEmpty()
-        }
-        BalanceCard(loads, onBalance)
+    item(key = "progress-balance") { BalanceCard(data.loads, onBalance) }
+    item(key = "progress-summary") {
+        val summary = remember(data.rows, who, data.now) { monthSummary(data.rows, who, data.now) }
         SummaryCard(
             bests = summary.bests, up = summary.up, new = summary.new,
-            showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
-            filter = filter, onFilter = { filter = if (filter == it) null else it },
+            showWho = members.size > 1, both = ui.both, onBoth = { ui.both = it; ui.filter = null },
+            filter = filter, onFilter = { ui.filter = if (ui.filter == it) null else it },
         )
-        SearchBox(query, onChange = { query = it })
-        if (shown.isEmpty()) {
-            EmptyState("No matches", if (filter != null) "Nothing this month yet." else "No exercise matches \"$query\".")
+    }
+    item(key = "progress-search") { SearchBox(ui.query, onChange = { ui.query = it }) }
+    if (shown.isEmpty()) {
+        item(key = "progress-none") {
+            EmptyState("No matches", if (filter != null) "Nothing this month yet." else "No exercise matches \"${ui.query}\".")
         }
-        // While searching or filtering every group stays open, so matches are never hidden.
-        val narrowed = query.isNotBlank() || filter != null
-        ProgressGroup.entries.forEach { group ->
-            val inGroup = shown.filter { it.group == group }
-            if (inGroup.isEmpty()) return@forEach
-            val open = narrowed || group.name !in folded
-            GroupHeader(group.label, inGroup.size, inGroup.maxOf { it.lastAt }, open, enabled = !narrowed) {
-                folded = if (group.name in folded) folded - group.name else folded + group.name
-                platform.saveSetting(FOLDED_SETTING, folded.joinToString(","))
+    }
+    // While searching or filtering every group stays open, so matches are never hidden.
+    val narrowed = ui.query.isNotBlank() || filter != null
+    val byGroup = shown.groupBy { it.group }
+    ProgressGroup.entries.forEach { group ->
+        val inGroup = byGroup[group] ?: return@forEach
+        val open = narrowed || group.name !in ui.folded
+        item(key = "progress-group-${group.name}") {
+            GroupHeader(group.label, inGroup.size, inGroup.maxOf { it.lastAt }, open, enabled = !narrowed) { ui.toggle(group) }
+        }
+        if (open) {
+            items(inGroup, key = { "progress-row-${it.exerciseKey}|${it.variant}" }) { row ->
+                ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey, row.variant) }
             }
-            if (open) inGroup.forEach { row -> ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey, row.variant) } }
         }
     }
 }
@@ -260,7 +308,7 @@ private fun SearchBox(query: String, onChange: (String) -> Unit) {
 @Composable
 private fun GroupHeader(label: String, count: Int, lastAt: Long, open: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onToggle).padding(top = 8.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onToggle).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

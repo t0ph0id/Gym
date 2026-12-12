@@ -98,6 +98,9 @@ fun HomeScreen(vm: GymViewModel) {
     val tab = vm.homeTab
     val recipes by vm.recipes.list.collectAsState()
     val recipesUi = rememberRecipesUi(vm)
+    val progressUi = rememberProgressUi()
+    // Only while the Progress tab shows, so its records aren't synced while you're elsewhere.
+    val progressData = if (tab == 2) rememberProgressData(vm) else null
     var menuOpen by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
     var choosingDay by remember { mutableStateOf(false) }
@@ -221,14 +224,10 @@ fun HomeScreen(vm: GymViewModel) {
             } else if (tab == 3) {
                 recipesTab(vm, recipesUi, recipes)
             } else if (tab == 2) {
-                item {
-                    // Collected only here, so progress records aren't synced while you're elsewhere.
-                    val progress by vm.linkedProgress.collectAsState()
-                    ProgressList(
-                        vm, progress, hasHistory = history.isNotEmpty(),
-                        onBalance = { vm.navigate(Screen.MuscleBalance(both = false)) }, // the card shows your own balance
-                    ) { key, variant -> vm.navigate(Screen.Progress(key, variant)) }
-                }
+                progressTab(
+                    vm, progressUi, progressData!!, hasHistory = history.isNotEmpty(),
+                    onBalance = { vm.navigate(Screen.MuscleBalance(both = false)) }, // the card shows your own balance
+                ) { key, variant -> vm.navigate(Screen.Progress(key, variant)) }
             } else {
                 if (history.isEmpty()) {
                     item { EmptyState(t("No workouts yet"), t("Finished workouts show up here.")) }
