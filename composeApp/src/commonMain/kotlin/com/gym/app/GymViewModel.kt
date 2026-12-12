@@ -37,7 +37,8 @@ sealed interface Screen {
     data class Workout(val workoutId: String) : Screen
     data object Gyms : Screen
     data object Settings : Screen
-    data class Progress(val exerciseKey: String) : Screen
+    /** [variant]: the grip / side / hold to open on (see [ProgressPoint.variant]), or the latest. */
+    data class Progress(val exerciseKey: String, val variant: String? = null) : Screen
     /** Progress → Muscle balance; [both] starts on "Both of us". */
     data class MuscleBalance(val both: Boolean) : Screen
 }

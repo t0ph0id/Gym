@@ -59,8 +59,31 @@ fun isPersonalBest(point: ProgressPoint, history: List<ProgressPoint>): Boolean 
     return earlier.isNotEmpty() && point.bestValue() > earlier.maxOf { it.bestValue() }
 }
 
-/** One person's line on a row: their latest session, its trend, and whether it was a new best. */
-data class PersonProgress(val latest: ProgressPoint, val trend: Trend, val best: Boolean)
+/**
+ * The sessions in [points] that were new personal bests (see [isPersonalBest]), worked out in one
+ * pass per person and setup rather than rescanning the history for every session.
+ */
+fun personalBests(points: List<ProgressPoint>): Set<ProgressPoint> {
+    val bests = mutableSetOf<ProgressPoint>()
+    points.groupBy { it.uid to it.setupKey }.values.forEach { list ->
+        var top: Double? = null
+        list.sortedBy { it.at }.forEach { p ->
+            val v = p.bestValue()
+            if (top != null && v > top!!) bests += p
+            top = maxOf(top ?: v, v)
+        }
+    }
+    return bests
+}
+
+/** Which version of an exercise a session was: its grip, one side or both, normal or a hold. */
+val ProgressPoint.variant: String get() = listOf(gripKey(grip).orEmpty(), oneSide, hold).joinToString("|")
+
+/**
+ * One person's line on a row: their latest session, its trend, whether it was a new best, and
+ * when they set bests on this row (for the month summary).
+ */
+data class PersonProgress(val latest: ProgressPoint, val trend: Trend, val best: Boolean, val bestsAt: List<Long> = emptyList())
 
 data class ProgressRow(
     /** Opens the exercise's charts. */
@@ -75,6 +98,8 @@ data class ProgressRow(
     val people: Map<String, PersonProgress>,
     /** Gym ids and machine brands it was done with, for search. */
     val brands: Set<String>,
+    /** [ProgressPoint.variant], so its chart opens on this grip / side / hold. */
+    val variant: String = "",
 )
 
 /** Progress groups, in order; biceps and triceps share Arms. */
@@ -97,8 +122,9 @@ enum class ProgressGroup(val label: String) {
 
 /** One row per exercise variant (name + grip + one side / hold) that [members] have done, newest first. */
 fun progressRows(points: List<ProgressPoint>, members: List<String>, own: Map<String, Muscle> = emptyMap()): List<ProgressRow> =
-    points.filter { it.uid in members }
-        .groupBy { listOf(it.exerciseKey, gripKey(it.grip).orEmpty(), it.oneSide.toString(), it.hold.toString()) }
+    points.filter { it.uid in members }.let { mine ->
+    val bests = personalBests(mine)
+    mine.groupBy { it.exerciseKey to it.variant }
         .map { (_, list) ->
             val sorted = list.sortedBy { it.at }
             val last = sorted.last()
@@ -115,12 +141,14 @@ fun progressRows(points: List<ProgressPoint>, members: List<String>, own: Map<St
                     val latest = theirs.lastOrNull() ?: return@mapNotNull null
                     val previous = theirs.lastOrNull { it.at < latest.at && it.setupKey == latest.setupKey }
                     val t = if (previous == null && theirs.any { it.at < latest.at }) Trend(TrendKind.NewSetup, "new machine") else trend(latest, previous)
-                    m to PersonProgress(latest, t, isPersonalBest(latest, theirs))
+                    m to PersonProgress(latest, t, latest in bests, theirs.filter { it in bests }.map { it.at })
                 }.toMap(),
                 brands = sorted.flatMap { listOfNotNull(it.brand, it.gymId) }.toSet(),
+                variant = last.variant,
             )
         }
         .sortedByDescending { it.lastAt }
+    }
 
 /** Does a row match a Progress search? Its name (with grip), muscle part, or a machine brand/gym. */
 fun ProgressRow.matches(query: String, gymName: (String) -> String = { it }): Boolean {
@@ -130,15 +158,21 @@ fun ProgressRow.matches(query: String, gymName: (String) -> String = { it }): Bo
         group.label.lowercase().contains(q) || brands.any { it.lowercase().contains(q) || gymName(it).lowercase().contains(q) }
 }
 
-/** This month so far, for [members]: new personal bests, exercises that went up, and new ones. */
+/** This month so far, for [members]: exercises with a new personal best, that went up, and new ones. */
 data class MonthSummary(val bests: Int, val up: Int, val new: Int)
 
-fun monthSummary(points: List<ProgressPoint>, rows: List<ProgressRow>, members: List<String>, now: Long, tz: TimeZone = TimeZone.currentSystemDefault()): MonthSummary {
+/** [rows] may cover more people than [members] (the list shows both); only [members] count. */
+fun monthSummary(rows: List<ProgressRow>, members: List<String>, now: Long, tz: TimeZone = TimeZone.currentSystemDefault()): MonthSummary =
+    MonthSummary(
+        rows.count { it.hadBest(members, now, tz) },
+        rows.count { it.changed(TrendKind.Up, members, now, tz) },
+        rows.count { it.changed(TrendKind.New, members, now, tz) },
+    )
+
+/** Whether one of [members] set a new best on this row this month (the summary's "bests" filter). */
+fun ProgressRow.hadBest(members: List<String>, now: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Boolean {
     val today = localDate(now, tz)
-    fun thisMonth(at: Long) = localDate(at, tz).let { it.year == today.year && it.month == today.month }
-    val mine = points.filter { it.uid in members }
-    val bests = mine.count { thisMonth(it.at) && isPersonalBest(it, mine) }
-    return MonthSummary(bests, rows.count { it.changed(TrendKind.Up, members, now, tz) }, rows.count { it.changed(TrendKind.New, members, now, tz) })
+    return members.any { m -> people[m]?.bestsAt?.any { localDate(it, tz).let { d -> d.year == today.year && d.month == today.month } } == true }
 }
 
 /** Whether one of [members]' latest session on this row is this month and trended [kind] (the summary's filters). */

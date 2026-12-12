@@ -148,7 +148,7 @@ private fun Root(vm: GymViewModel) {
                         is Screen.Workout -> WorkoutScreen(vm, screen.workoutId)
                         Screen.Gyms -> GymsScreen(vm)
                         Screen.Settings -> SettingsScreen(vm)
-                        is Screen.Progress -> ProgressScreen(vm, screen.exerciseKey)
+                        is Screen.Progress -> ProgressScreen(vm, screen.exerciseKey, screen.variant)
                         is Screen.MuscleBalance -> MuscleBalanceScreen(vm, screen.both)
                     }
                 }

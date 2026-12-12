@@ -48,6 +48,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -113,9 +115,14 @@ fun HomeScreen(vm: GymViewModel) {
     // My partner's finished t("Just me") workouts are theirs alone; only ones I was in are in my history.
     val history = workouts.filter { it.finishedAt != null && it.includes(vm.uid) }
 
+    // The title bar slides away while you scroll down a long list and comes back on the way up;
+    // the tabs below it stay pinned.
+    val barScroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                scrollBehavior = barScroll,
                 title = { Text("Gym", fontWeight = FontWeight.Bold) },
                 actions = {
                     // Paired: the two of you as small avatars (the full card is only needed for the code).
@@ -220,7 +227,7 @@ fun HomeScreen(vm: GymViewModel) {
                     ProgressList(
                         vm, progress, hasHistory = history.isNotEmpty(),
                         onBalance = { vm.navigate(Screen.MuscleBalance(both = false)) }, // the card shows your own balance
-                    ) { key -> vm.navigate(Screen.Progress(key)) }
+                    ) { key, variant -> vm.navigate(Screen.Progress(key, variant)) }
                 }
             } else {
                 if (history.isEmpty()) {

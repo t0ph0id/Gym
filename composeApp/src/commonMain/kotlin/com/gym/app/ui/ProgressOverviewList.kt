@@ -54,6 +54,7 @@ import com.gym.app.ProgressRow
 import com.gym.app.Target
 import com.gym.app.TrendKind
 import com.gym.app.changed
+import com.gym.app.hadBest
 import com.gym.app.exerciseKey
 import com.gym.app.formatDateTime
 import com.gym.app.matches
@@ -76,7 +77,7 @@ private const val FOLDED_SETTING = "progress_folded"
  * (groups fold away), each with both people's latest top set and how it changed since last time.
  */
 @Composable
-fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onBalance: () -> Unit, onOpen: (String) -> Unit) {
+fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Boolean, onBalance: () -> Unit, onOpen: (exerciseKey: String, variant: String) -> Unit) {
     if (points.isEmpty()) {
         // With finished workouts, an empty list just means the records are still loading.
         if (hasHistory) EmptyState("Loading…", "Getting your progress.")
@@ -88,8 +89,9 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     val ownList by vm.ownExercises.list.collectAsState()
     val own = remember(ownList) { ownList.associate { exerciseKey(it.name) to it.toCatalog().muscle } }
     val rows = remember(points, members, own) { progressRows(points, members, own) }
-    var both by rememberSaveable { mutableStateOf(true) }
-    /** "up" or "new" while the summary filters the list. */
+    // Starts on you, like the Muscle balance card above it.
+    var both by rememberSaveable { mutableStateOf(false) }
+    /** "best", "up" or "new" while the summary filters the list. */
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var folded by remember {
@@ -98,9 +100,15 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     // Refreshed with the records, so a new month is picked up without leaving the tab.
     val now = remember(points) { nowMillis() }
     val who = if (both && members.size > 1) members else listOf(vm.uid)
-    val summary = remember(points, rows, who) { monthSummary(points, progressRows(points, who, own), who, now) }
-    val kind = when (filter) { "up" -> TrendKind.Up; "new" -> TrendKind.New; else -> null }
-    val shown = rows.filter { r -> r.matches(query, vm::gymName) && (kind == null || r.changed(kind, who, now)) }
+    val summary = remember(rows, who, now) { monthSummary(rows, who, now) }
+    val shown = rows.filter { r ->
+        r.matches(query, vm::gymName) && when (filter) {
+            "best" -> r.hadBest(who, now)
+            "up" -> r.changed(TrendKind.Up, who, now)
+            "new" -> r.changed(TrendKind.New, who, now)
+            else -> true
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
@@ -128,7 +136,7 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
                 folded = if (group.name in folded) folded - group.name else folded + group.name
                 platform.saveSetting(FOLDED_SETTING, folded.joinToString(","))
             }
-            if (open) inGroup.forEach { row -> ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey) } }
+            if (open) inGroup.forEach { row -> ProgressRowCard(vm, row, members) { onOpen(row.exerciseKey, row.variant) } }
         }
     }
 }
@@ -149,7 +157,7 @@ private fun BalanceCard(loads: List<MuscleLoad>, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(t("Muscle balance"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (heat.isEmpty()) t("Sets per muscle and per week") else t("Last 8 weeks: the warmer, the more sets"),
+                    if (heat.isEmpty()) t("Sets per muscle and per week") else t("Yours, last 8 weeks: the warmer, the more sets"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // As Suggest a plan sees it: the least trained muscle (core left out; it's rarely planned).
@@ -176,19 +184,19 @@ private fun SummaryCard(
                 Text("This month", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (showWho) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(!both, onClick = { onBoth(false) }, label = { Text("Me") })
-                        FilterChip(both, onClick = { onBoth(true) }, label = { Text("Both") })
+                        FilterChip(!both, onClick = { onBoth(false) }, label = { Text(t("Me")) })
+                        FilterChip(both, onClick = { onBoth(true) }, label = { Text(t("Both")) })
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Stat("$bests", if (bests == 1) "best" else "bests", Icons.Default.EmojiEvents, selected = false, modifier = Modifier.weight(1f))
+                Stat("$bests", if (bests == 1) "best" else "bests", Icons.Default.EmojiEvents, selected = filter == "best", modifier = Modifier.weight(1f)) { onFilter("best") }
                 Stat("$up", "up", null, selected = filter == "up", modifier = Modifier.weight(1f)) { onFilter("up") }
                 Stat("$new", "new", null, selected = filter == "new", modifier = Modifier.weight(1f)) { onFilter("new") }
             }
             if (filter != null) {
                 Text(
-                    "Only exercises that ${if (filter == "up") "went up" else "are new"} this month · tap again for all",
+                    "Only exercises that ${when (filter) { "best" -> "hit a new best"; "up" -> "went up"; else -> "are new" }} this month · tap again for all",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

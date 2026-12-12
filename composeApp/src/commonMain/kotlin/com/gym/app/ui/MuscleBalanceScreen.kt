@@ -3,7 +3,7 @@ package com.gym.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.gym.app.t
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,7 +62,7 @@ import com.gym.app.toCatalog
  * plan counts them. Tap a muscle for its parts and its sets per week. In teal what's yours, in violet
  * your partner's; for both of you, each bar is whoever trained that muscle least.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
     val points by vm.progress.collectAsState()
@@ -96,10 +95,11 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Wrapped rather than scrolling, so every choice shows at large text.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasPartner) {
-                        FilterChip(!both, onClick = { both = false }, label = { Text("Just me") })
-                        FilterChip(both, onClick = { both = true }, label = { Text("Both of us") })
+                        FilterChip(!both, onClick = { both = false }, label = { Text(t("Me")) })
+                        FilterChip(both, onClick = { both = true }, label = { Text(t("Both")) })
                         Box(Modifier.width(4.dp))
                     }
                     BalancePeriod.entries.forEach { p ->
@@ -121,7 +121,7 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        if (both) "Each muscle counts whoever of you trained it least, in their colour; grey when it's the same for both. Tap a muscle for its parts and weeks."
+                        if (both) "Each muscle counts whoever of you trained it least, in their colour; grey when it's the same for both. Tap a muscle for its parts and weeks. The body map shows one person: pick Me to see it."
                         else "Tap a muscle for its parts and weeks.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -164,7 +164,8 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
             if (balance.resting.isNotEmpty()) {
                 item {
                     Text(
-                        "Faded: resting, trained in the last 2 workouts. Suggest a plan leaves these out.",
+                        if (both) "Faded: just trained, in the last 2 workouts of either of you. Suggest a plan leaves these out."
+                        else "Faded: just trained, in the last 2 workouts. Suggest a plan leaves these out.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,7 +194,9 @@ private fun MuscleBar(load: MuscleLoad, max: Double, color: Color, resting: Bool
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(load.muscle.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
-                listOfNotNull("resting".takeIf { resting }, who, setsLabel(load.sets)).joinToString(" · "),
+                // "Graciela · 0 sets · just trained": whose count it is first, then that the muscle was
+                // just worked (by either of you), so 0 sets and resting don't read as one claim.
+                listOfNotNull(who, setsLabel(load.sets), "just trained".takeIf { resting }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -81,7 +81,7 @@ class ProgressOverviewTest {
         // Done before, but on another machine: nothing to compare with.
         val moved = progressRows(listOf(p("c", "Leg press", 60.0, 12, 7, setup = "a"), p("c", "Leg press", 80.0, 12, 0, setup = "b")), listOf("c"))
         assertEquals(Trend(TrendKind.NewSetup, "new machine"), moved.single().people.getValue("c").trend)
-        assertEquals(0, monthSummary(emptyList(), moved, listOf("c"), now, utc).new)
+        assertEquals(0, monthSummary(moved, listOf("c"), now, utc).new)
         // Only the chosen people.
         assertEquals(setOf("g"), progressRows(pts, listOf("g")).flatMap { it.people.keys }.toSet())
     }
@@ -103,6 +103,20 @@ class ProgressOverviewTest {
             p("c", "Curl", 10.0, 12, 60), p("c", "Curl", 12.0, 12, 45), // up, but last month
         )
         val rows = progressRows(pts, listOf("c"))
-        assertEquals(MonthSummary(bests = 1, up = 1, new = 1), monthSummary(pts, rows, listOf("c"), now, utc))
+        assertEquals(MonthSummary(bests = 1, up = 1, new = 1), monthSummary(rows, listOf("c"), now, utc))
+        assertEquals(listOf("Leg press"), rows.filter { it.hadBest(listOf("c"), now, utc) }.map { it.label })
+        // Rows built for both of you count only the chosen person.
+        val both = progressRows(pts + p("g", "Row", 20.0, 12, 1), listOf("c", "g"))
+        assertEquals(MonthSummary(bests = 1, up = 1, new = 1), monthSummary(both, listOf("c"), now, utc))
+    }
+
+    @Test
+    fun personalBestsInOnePassMatchTheSlowCheck() {
+        val pts = listOf(
+            p("c", "Leg press", 60.0, 12, 40), p("c", "Leg press", 65.0, 12, 20), p("c", "Leg press", 62.5, 12, 10),
+            p("c", "Leg press", 70.0, 12, 2), p("g", "Leg press", 40.0, 12, 30), p("g", "Leg press", 45.0, 12, 5),
+            p("c", "Leg press", 90.0, 12, 1, setup = "other"),
+        )
+        assertEquals(pts.filter { isPersonalBest(it, pts) }.toSet(), personalBests(pts))
     }
 }

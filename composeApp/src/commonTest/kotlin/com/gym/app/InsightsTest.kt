@@ -78,4 +78,18 @@ class InsightsTest {
         // Last set of the exercise ticked -> stays on it.
         assertEquals(1, positionOf("g", w, listOf(s(0, true, now - 1000)), now)!!.setNumber)
     }
+
+    @Test
+    fun bodyweightAndHoldChartsPlotRepsAndSeconds() {
+        val pullUp = ProgressPoint(topWeight = null, topReps = 8)
+        val plank = ProgressPoint(hold = true, topWeight = null, topReps = 45)
+        val row = ProgressPoint(topWeight = 40.0, topReps = 12)
+        assertEquals(ChartScale.Reps, chartScale(listOf(pullUp)))
+        assertEquals(ChartScale.Seconds, chartScale(listOf(plank)))
+        assertEquals(ChartScale.Kg, chartScale(listOf(row, pullUp)))
+        assertEquals(8.0, pullUp.value(Metric.TopSet, ChartScale.Reps))
+        assertEquals(45.0, plank.value(Metric.TopSet, ChartScale.Seconds))
+        assertEquals(null, pullUp.value(Metric.Volume, ChartScale.Reps))
+        assertEquals(40.0, row.value(Metric.TopSet, ChartScale.Kg))
+    }
 }

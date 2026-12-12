@@ -35,6 +35,24 @@ fun estimatedOneRepMax(weight: Double, reps: Int): Double {
 }
 
 /** This session's value for [metric], or null if there's nothing to plot (e.g. bodyweight only). */
+/**
+ * What a chart plots a top set in: kg, or (with no weight at all, e.g. pull-ups) reps, or seconds
+ * for a hold, which is how [trend] judges those too. Only kg charts offer 1RM and volume.
+ */
+enum class ChartScale(val unit: String) { Kg("kg"), Reps("reps"), Seconds("s") }
+
+fun chartScale(points: List<ProgressPoint>): ChartScale = when {
+    points.any { it.hold } -> ChartScale.Seconds
+    points.none { (it.topWeight ?: 0.0) > 0 } -> ChartScale.Reps
+    else -> ChartScale.Kg
+}
+
+/** [metric] on [scale]: reps and seconds charts only have the top set. */
+fun ProgressPoint.value(metric: Metric, scale: ChartScale): Double? = when (scale) {
+    ChartScale.Kg -> value(metric)
+    ChartScale.Reps, ChartScale.Seconds -> if (metric == Metric.TopSet) topReps?.toDouble()?.takeIf { it > 0 } else null
+}
+
 fun ProgressPoint.value(metric: Metric): Double? = when (metric) {
     Metric.TopSet -> topWeight
     Metric.OneRepMax -> topWeight?.let { estimatedOneRepMax(it, topReps ?: 1) }
