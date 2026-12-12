@@ -307,6 +307,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Favourite" to "Favorito",
     "Open" to "Abrir",
     "Close" to "Cerrar",
+    "Make it bigger" to "Ampliar",
 
     // Exercise setup and notes
     "Setup" to "Ajustes",

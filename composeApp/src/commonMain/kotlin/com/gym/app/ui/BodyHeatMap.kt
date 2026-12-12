@@ -1,6 +1,17 @@
 package com.gym.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +64,8 @@ fun BodyHeatMap(
     heat: Map<Target, Float>,
     modifier: Modifier = Modifier,
     showLabels: Boolean = true,
+    /** How tall each figure is; the default suits a list, [BodyHeatMapDialog] goes bigger. */
+    figureHeight: Dp = if (showLabels) 190.dp else 128.dp,
 ) {
     val blank = MaterialTheme.colorScheme.surfaceContainerHighest
     val skin = MaterialTheme.colorScheme.outlineVariant
@@ -70,19 +83,42 @@ fun BodyHeatMap(
     val described = heat.entries.sortedBy { it.value }.joinToString(", ") { "${t(it.key.label)} ${(it.value * 100).toInt()}%" }
     Column(modifier.semantics { contentDescription = t("Muscle heat map: {0}", described) }, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure(t("Front view"), showLabels) { drawShapes(FRONT_SHAPES, ::colour) }
-            Figure(t("Back view"), showLabels) { drawShapes(BACK_SHAPES, ::colour) }
+            Figure(t("Front view"), showLabels, figureHeight) { drawShapes(FRONT_SHAPES, ::colour) }
+            Figure(t("Back view"), showLabels, figureHeight) { drawShapes(BACK_SHAPES, ::colour) }
         }
     }
 }
 
 @Composable
-private fun Figure(label: String, showLabel: Boolean, draw: DrawScope.() -> Unit) {
+private fun Figure(label: String, showLabel: Boolean, height: Dp, draw: DrawScope.() -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.height(if (showLabel) 190.dp else 128.dp).aspectRatio(W / H)) {
+        Canvas(Modifier.height(height).aspectRatio(W / H)) {
             draw()
         }
         if (showLabel) Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The map as big as the screen allows, with the scale; a tap anywhere or Back closes it. */
+@Composable
+fun BodyHeatMapDialog(heat: Map<Target, Float>, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+                .clickable(onClickLabel = t("Close"), onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Two figures side by side with a 12dp gap and 16dp margins; leave room for labels and the scale.
+            val byWidth = (maxWidth - 44.dp) / 2 * (H / W)
+            val figure = minOf(byWidth, maxHeight - 140.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BodyHeatMap(heat, figureHeight = figure)
+                HeatLegend()
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                Icon(Icons.Default.Close, t("Close"))
+            }
+        }
     }
 }
 

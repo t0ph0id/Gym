@@ -2,6 +2,7 @@ package com.gym.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.gym.app.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,8 +130,11 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
             }
             // One body: with both of you each muscle would be whoever trained it least, which no one is.
             if (!both) item(key = "heat") {
+                var big by remember { mutableStateOf(false) }
+                val heat = heatOf(balance.loads)
+                if (big) BodyHeatMapDialog(heat) { big = false }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BodyHeatMap(heatOf(balance.loads))
+                    BodyHeatMap(heat, Modifier.clickable(onClickLabel = t("Make it bigger")) { big = true })
                     HeatLegend()
                 }
             }
