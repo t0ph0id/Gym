@@ -127,6 +127,12 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
                     )
                 }
             }
+            item(key = "heat") {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BodyHeatMap(heatOf(balance.loads))
+                    HeatLegend()
+                }
+            }
             val max = balance.loads.maxOf { it.sets }.coerceAtLeast(1.0)
             items(balance.loads, key = { it.muscle.name }) { load ->
                 val resting = load.muscle in balance.resting

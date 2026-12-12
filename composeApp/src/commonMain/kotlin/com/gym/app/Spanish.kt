@@ -153,6 +153,16 @@ internal val SPANISH: Map<String, String> = mapOf(
     // Workout screen
     "Workout" to "Entrenamiento",
     "Full body" to "Cuerpo completo",
+    // Muscle heat map
+    "Muscle heat map: {0}" to "Mapa de calor muscular: {0}",
+    "Front view" to "Delante",
+    "Back view" to "Detrás",
+    "Muscle balance" to "Equilibrio muscular",
+    "Sets per muscle and per week" to "Series por músculo y por semana",
+    "fewer sets" to "menos series",
+    "more" to "más",
+    "Last 8 weeks: the warmer, the more sets" to "Últimas 8 semanas: cuanto más cálido, más series",
+    "Least trained: {0}" to "Menos entrenado: {0}",
     "Deadlifts" to "Peso muerto",
     "Calves" to "Gemelos",
     "Hamstrings" to "Isquiotibiales",

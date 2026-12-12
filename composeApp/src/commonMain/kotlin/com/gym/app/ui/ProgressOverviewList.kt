@@ -59,6 +59,11 @@ import com.gym.app.formatDateTime
 import com.gym.app.matches
 import com.gym.app.monthSummary
 import com.gym.app.nowMillis
+import com.gym.app.t
+import com.gym.app.muscleName
+import com.gym.app.BalancePeriod
+import com.gym.app.muscleBalance
+import com.gym.app.Muscle
 import com.gym.app.progressRows
 import com.gym.app.toCatalog
 import com.gym.app.topText
@@ -97,7 +102,12 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
     val shown = rows.filter { r -> r.matches(query, vm::gymName) && (kind == null || r.changed(kind, who, now)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BalanceCard(onBalance)
+        val ownAlso = remember(ownList) { ownList.mapNotNull { e -> e.toCatalog().alsoWorks?.let { exerciseKey(e.name) to it } }.toMap() }
+        // Your own balance: with both of you, each muscle would show whoever trained it least.
+        val heat = remember(points, own, ownAlso) {
+            muscleBalance(points, listOf(vm.uid), now, BalancePeriod.Eight, own, ownAlso)?.loads?.let(::heatOf).orEmpty()
+        }
+        BalanceCard(heat, onBalance)
         SummaryCard(
             bests = summary.bests, up = summary.up, new = summary.new,
             showWho = members.size > 1, both = both, onBoth = { both = it; filter = null },
@@ -124,14 +134,25 @@ fun ProgressList(vm: GymViewModel, points: List<ProgressPoint>, hasHistory: Bool
 
 /** Opens Muscle balance: the sets per muscle that Suggest a plan works from, as a chart. */
 @Composable
-private fun BalanceCard(onClick: () -> Unit) {
+private fun BalanceCard(heat: Map<Muscle, Float>, onClick: () -> Unit) {
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.BarChart, null, tint = MaterialTheme.colorScheme.primary)
+            if (heat.isEmpty()) {
+                Icon(Icons.Default.BarChart, null, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                // Front and back, warmer for more sets in the last 8 weeks.
+                BodyHeatMap(heat, showLabels = false)
+            }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Muscle balance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("Sets per muscle and per week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(t("Muscle balance"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (heat.isEmpty()) t("Sets per muscle and per week") else t("Last 8 weeks: the warmer, the more sets"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                heat.filterKeys { it != Muscle.Core }.minByOrNull { it.value }?.let { (m, _) ->
+                    Text(t("Least trained: {0}", muscleName(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
