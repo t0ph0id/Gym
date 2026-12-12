@@ -482,4 +482,5 @@ internal fun WorkoutExercise.toFirestoreMap(): Map<String, Any?> = mapOf(
     "isometric" to oneSide, // the one-side flag's stored name, see WorkoutExercise.oneSide
     "hold" to hold,
     "grip" to grip,
+    "emomSeconds" to emomSeconds,
 )

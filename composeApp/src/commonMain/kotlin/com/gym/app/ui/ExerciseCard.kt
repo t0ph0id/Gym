@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.gym.app.GymViewModel
+import com.gym.app.state.carryWeight
 import com.gym.app.setLabel
 import com.gym.app.WeightMemory
 import com.gym.app.Workout
@@ -90,6 +92,8 @@ internal fun ExerciseCard(
     var showDetails by remember { mutableStateOf(false) }
     var editingSetup by remember { mutableStateOf(false) }
     var addingGrip by remember { mutableStateOf(false) }
+    var settingEmom by remember { mutableStateOf(false) }
+    val emomRunning by vm.emom.running.collectAsState()
     val gyms by vm.gyms.list.collectAsState()
 
     // U2: once every set is ticked, a running workout shows the exercise as one line (tap to open).
@@ -158,6 +162,11 @@ internal fun ExerciseCard(
                             leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
                             onClick = { cardMenu = false; vm.moveExercise(workout, exercise.id, +1) },
                         )
+                        if (active) DropdownMenuItem(
+                            text = { Text(t("EMOM timer")) },
+                            leadingIcon = { Icon(Icons.Default.Timer, null) },
+                            onClick = { cardMenu = false; settingEmom = true },
+                        )
                         DropdownMenuItem(
                             text = { Text(t("Add another grip")) },
                             leadingIcon = { Icon(Icons.Default.Add, null) },
@@ -198,6 +207,31 @@ internal fun ExerciseCard(
                         editingSetup = false
                         vm.changeExerciseSetup(workout, sets, exercise.id, gymId, brand, oneSide, grip, hold, linkTo, unlink)
                     },
+                )
+            }
+            // EMOM rounds default to your sets (at least the target), so 10 rounds means 10 sets to tick.
+            val mySets = sets.filter { it.uid == vm.uid }
+            val emomRounds = maxOf(mySets.size, exercise.targetSets)
+            val emomReps = mySets.filter { !it.done }.maxByOrNull { it.order }?.reps ?: exercise.targetReps
+            if (active && exercise.emomSeconds != null) {
+                EmomStartRow(
+                    seconds = exercise.emomSeconds,
+                    rounds = emomRounds,
+                    reps = emomReps,
+                    running = emomRunning?.takeIf { it.exerciseId == exercise.id },
+                    onStart = { vm.startEmom(workout, exercise, emomRounds, emomReps, exercise.emomSeconds, mySets) },
+                    onSetUp = { settingEmom = true },
+                )
+            }
+            if (settingEmom) {
+                EmomDialog(
+                    exercise = exercise,
+                    rounds = emomRounds,
+                    reps = emomReps,
+                    onDismiss = { settingEmom = false },
+                    onOff = if (exercise.emomSeconds != null) ({ settingEmom = false; vm.setEmom(workout, exercise.id, null) }) else null,
+                    onSave = { r, n, s -> settingEmom = false; vm.saveEmom(workout, exercise, r, n, s, mySets) },
+                    onStart = { r, n, s -> settingEmom = false; vm.startEmom(workout, exercise, r, n, s, mySets) },
                 )
             }
             if (addingGrip) {
@@ -261,7 +295,12 @@ internal fun ExerciseCard(
                         fun save(s: WorkoutSet, updated: WorkoutSet) {
                             vm.updateSet(workout.id, s, updated)
                             // U4: ticking a set off starts the rest timer on this phone.
-                            if (active && updated.done && !s.done) vm.rest.start()
+                            // Not during an EMOM: its clock, not a rest, says when the next set starts.
+                            if (active && updated.done && !s.done && vm.emom.running.value == null) vm.rest.start()
+                            // In an EMOM, ticking a heavier (or lighter) set moves your later sets to it.
+                            if (active && updated.done && !s.done && member == vm.uid && vm.emom.running.value?.exerciseId == exercise.id) {
+                                carryWeight(updated, theirs).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
+                            }
                         }
                         theirs.forEach { s ->
                             key(s.id) {

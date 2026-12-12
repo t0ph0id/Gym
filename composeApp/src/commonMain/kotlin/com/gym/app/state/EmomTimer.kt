@@ -1,0 +1,121 @@
+package com.gym.app.state
+
+import com.gym.app.WorkoutExercise
+import com.gym.app.WorkoutSet
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Seconds before the first round starts, to get to the bar. */
+const val EMOM_LEAD_IN_SECONDS = 10
+
+/**
+ * A running EMOM ("every minute on the minute"): a set at the start of every [intervalMs], [rounds]
+ * times, starting at [startsAt] (after the lead-in). Times are epoch millis.
+ */
+data class Emom(
+    val workoutId: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val startsAt: Long,
+    val intervalMs: Long,
+    val rounds: Int,
+) {
+    val endsAt: Long get() = startsAt + intervalMs * rounds
+
+    /** 0 during the lead-in, 1..[rounds] while running, [rounds] + 1 once it's over. */
+    fun round(now: Long): Int = when {
+        now < startsAt -> 0
+        now >= endsAt -> rounds + 1
+        else -> ((now - startsAt) / intervalMs).toInt() + 1
+    }
+
+    /** When the next round starts: the start, a round's start, or the end; null once over. */
+    fun nextBuzz(now: Long): Long? = when {
+        now < startsAt -> startsAt
+        now >= endsAt -> null
+        else -> startsAt + intervalMs * round(now)
+    }
+
+    /** Whether a round started within the last [ms] (the bar flashes then). */
+    fun justStarted(now: Long, ms: Long = 2_000): Boolean {
+        val r = round(now)
+        if (r !in 1..rounds) return false
+        return now - (startsAt + intervalMs * (r - 1)) < ms
+    }
+
+    /** Millis left in the lead-in or the current round. */
+    fun leftInRound(now: Long): Long = (nextBuzz(now) ?: now) - now
+}
+
+/** The EMOM timer: one at a time, on this phone only. Silent (no sound or vibration): the bar flashes each round. */
+class EmomTimer {
+    val running = MutableStateFlow<Emom?>(null)
+
+    fun start(workoutId: String, exerciseId: String, name: String, rounds: Int, seconds: Int, now: Long) {
+        running.value = Emom(
+            workoutId, exerciseId, name,
+            startsAt = now + EMOM_LEAD_IN_SECONDS * 1000L,
+            intervalMs = seconds.coerceAtLeast(10) * 1000L,
+            rounds = rounds.coerceAtLeast(1),
+        )
+    }
+
+    /** Adds [by] rounds to the running one, keeping its rhythm (at most 60 in all). */
+    fun extend(by: Int) {
+        running.value = running.value?.let { it.copy(rounds = (it.rounds + by).coerceAtMost(60)) }
+    }
+
+    /** Stops it; with [onlyIf], only if that's still the one running. */
+    fun stop(onlyIf: Emom? = null) {
+        if (onlyIf == null || running.value == onlyIf) running.value = null
+    }
+}
+
+/** "1:00", "0:45", "2:30" */
+fun formatInterval(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/**
+ * Stepping up during an EMOM: when [ticked] is ticked at a new weight, your later unticked sets
+ * follow it, as long as they're all at one weight (a ramp you planned set by set is left alone).
+ * Returns the sets to change, as (before, after).
+ */
+fun carryWeight(ticked: WorkoutSet, mine: List<WorkoutSet>): List<Pair<WorkoutSet, WorkoutSet>> {
+    val weight = ticked.weight ?: return emptyList()
+    val later = mine.filter { it.order > ticked.order && !it.done && it.id != ticked.id }
+    val their = later.map { it.weight }.distinct().singleOrNull() ?: return emptyList()
+    if (their == weight) return emptyList()
+    return later.map { it to it.copy(weight = weight) }
+}
+
+/** What an EMOM's settings do to your sets: [changed] as (before, after), and [added] new ones. */
+data class EmomSets(val changed: List<Pair<WorkoutSet, WorkoutSet>>, val added: List<WorkoutSet>)
+
+/**
+ * Your sets ([mine]) for an EMOM of [count] rounds: unticked ones get [reps] (when given), and new
+ * ones are added like the last set until there are [count]. Never removes a set or changes a ticked one.
+ */
+fun emomSets(
+    mine: List<WorkoutSet>,
+    count: Int,
+    reps: Int?,
+    exercise: WorkoutExercise,
+    uid: String,
+    now: Long,
+    newId: () -> String,
+    rememberedWeight: () -> Double?,
+): EmomSets {
+    val changed = if (reps == null) emptyList() else mine.filter { !it.done && it.reps != reps }.map { it to it.copy(reps = reps) }
+    val last = mine.maxByOrNull { it.order }
+    val added = (mine.size until count).mapIndexed { i, _ ->
+        WorkoutSet(
+            id = newId(),
+            exerciseId = exercise.id,
+            uid = uid,
+            order = (last?.order ?: -1) + 1 + i,
+            weight = last?.weight ?: rememberedWeight(),
+            reps = reps ?: last?.reps ?: exercise.targetReps,
+            updatedBy = uid,
+            updatedAt = now,
+        )
+    }
+    return EmomSets(changed, added)
+}

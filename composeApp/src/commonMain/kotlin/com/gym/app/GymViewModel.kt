@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.gym.app.state.EmomTimer
+import com.gym.app.state.emomSets
 import com.gym.app.state.RestTimer
 import com.gym.app.state.VmContext
 import kotlinx.coroutines.CancellationException
@@ -104,6 +106,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     // The parts with their own files (see the state package).
     val gyms = Gyms(ctx, partnership)
     val rest = RestTimer(ctx) { session.value.profile }
+    val emom = EmomTimer()
     val ownExercises = OwnExercises(ctx)
     val recipes = Recipes(ctx, { uid }) { undoNotice.value = it }
 
@@ -339,6 +342,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                     oneSide = it.oneSide,
                     hold = it.hold,
                     grip = it.grip,
+                    emomSeconds = it.emomSeconds,
                 )
             },
             startedAt = nowMillis(),
@@ -408,6 +412,28 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             updatedAt = nowMillis(),
         )
         task { repo.saveSet(pid, workout.id, set) }
+    }
+
+    /** Adds [by] rounds to the running EMOM, and your sets to match. */
+    fun extendEmom(workout: Workout, sets: List<WorkoutSet>, by: Int) {
+        val running = emom.running.value ?: return
+        val exercise = workout.exercises.firstOrNull { it.id == running.exerciseId } ?: return
+        emom.extend(by)
+        val rounds = emom.running.value?.rounds ?: return
+        val mine = sets.filter { it.exerciseId == exercise.id && it.uid == uid }
+        topUpSets(workout, exercise, mine, rounds)
+        if (exercise.targetSets < rounds) setEmom(workout, exercise.id, exercise.emomSeconds, rounds)
+    }
+
+    /**
+     * Adds your sets until there are [count] (an EMOM's rounds), like the last one; never removes any.
+     * With [reps], your unticked sets (and the new ones) are set to that many.
+     */
+    fun topUpSets(workout: Workout, exercise: WorkoutExercise, mine: List<WorkoutSet>, count: Int, reps: Int? = null) {
+        val pid = currentPid
+        val plan = emomSets(mine, count, reps, exercise, uid, nowMillis(), ::newId) { memory.value.weight(uid, workout, exercise) }
+        plan.changed.forEach { (before, after) -> updateSet(workout.id, before, after) }
+        if (plan.added.isNotEmpty()) task { plan.added.forEach { repo.saveSet(pid, workout.id, it) } }
     }
 
     /** Removes a set; one with anything entered can be put back with Undo. */
@@ -713,6 +739,31 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     }
 
     /** Moves an exercise up (-1) or down (+1) in the workout. */
+    /** Sets an exercise's EMOM interval (null = off), kept on the workout so a repeat or plan keeps it. */
+    fun setEmom(workout: Workout, exerciseId: String, seconds: Int?, rounds: Int? = null, reps: Int? = null) {
+        editExercises(workout.id) { list ->
+            list.map {
+                if (it.id != exerciseId) it
+                else it.copy(emomSeconds = seconds, targetSets = rounds ?: it.targetSets, targetReps = reps ?: it.targetReps)
+            }
+        }
+    }
+
+    /** An EMOM's settings: [rounds] of [reps], every [seconds] (the exercise's target becomes rounds × reps). */
+    fun saveEmom(workout: Workout, exercise: WorkoutExercise, rounds: Int, reps: Int, seconds: Int, mine: List<WorkoutSet>) {
+        if (exercise.emomSeconds != seconds || exercise.targetSets != rounds || exercise.targetReps != reps) {
+            setEmom(workout, exercise.id, seconds, rounds, reps)
+        }
+        topUpSets(workout, exercise, mine, rounds, reps)
+    }
+
+    /** Starts the EMOM timer for an exercise: [rounds] sets, one every [seconds], after a short lead-in. */
+    fun startEmom(workout: Workout, exercise: WorkoutExercise, rounds: Int, reps: Int, seconds: Int, mine: List<WorkoutSet>) {
+        saveEmom(workout, exercise, rounds, reps, seconds, mine)
+        rest.stop()
+        emom.start(workout.id, exercise.id, exercise.name, rounds, seconds, nowMillis())
+    }
+
     fun moveExercise(workout: Workout, exerciseId: String, delta: Int) {
         editExercises(workout.id) { current ->
             val list = current.toMutableList()

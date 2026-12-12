@@ -140,6 +140,15 @@ You can also train on your own ("Just me") while staying paired.
     calories and heart rate too. Calories are summed per app so two apps don't count twice.
 26. **Exercise photos:** tap a Start or Finish photo (or your own exercise's photo) to see it full
     screen; pinch or double-tap to zoom.
+28. **EMOM timer:** an exercise's menu → EMOM timer sets rounds, reps and an interval (0:30–5:00);
+    the exercise's target becomes rounds × reps. Start gives a 10-second lead-in. It's silent (no
+    sound or vibration, for a public gym with the phone propped up in view; the screen stays on): the
+    bar at the bottom flashes "Go!" as each round starts and shows "Round 3 / 10" with the time left,
+    plus +1 / +5 to add rounds without breaking the rhythm. Your sets are topped up to the rounds and
+    reps; the rest timer stays off while it runs. Ticking a set at a new weight moves your later
+    unticked sets to it (unless you planned a ramp set by set). The interval is kept on the exercise,
+    so Repeat keeps it, and plans can set it too (setup → EMOM), which shows a Start button on the
+    card. On this phone only.
 
 ## Fast build for your phones
 

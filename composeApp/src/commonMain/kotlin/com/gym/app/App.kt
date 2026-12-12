@@ -101,6 +101,7 @@ private fun Root(vm: GymViewModel) {
             edit = vm.ownExercises::edit,
         )
     }
+    val emom by vm.emom.running.collectAsState()
     LaunchedEffect(restEndsAt) {
         platform.setRestAlarm(restEndsAt) // countdown notification + buzz while in the background
         val end = restEndsAt ?: return@LaunchedEffect
@@ -108,6 +109,15 @@ private fun Root(vm: GymViewModel) {
         platform.vibrate()
         delay(5_000)
         vm.rest.stop(onlyIfEndsAt = end)
+    }
+    // EMOM: silent on purpose (a public gym, phone propped up in view); the bar flashes each round.
+    // Starting one stops any rest, so cancel the rest alarm; it clears itself a while after the end.
+    LaunchedEffect(emom) {
+        val running = emom ?: return@LaunchedEffect
+        platform.setRestAlarm(null)
+        while (nowMillis() < running.endsAt) delay(500)
+        delay(8_000)
+        vm.emom.stop(onlyIf = running)
     }
 
     // A link shared into Gym (Share → Gym): save it once you're in your pair, then show Recipes.

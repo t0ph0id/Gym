@@ -1,5 +1,6 @@
 package com.gym.app.ui
 
+import com.gym.app.state.formatInterval
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -342,6 +343,7 @@ private fun ExerciseEditor(
                 },
                 if (showGrip) ex.grip ?: "any grip" else null,
                 if (showBrand) ex.brand ?: "any machine" else null,
+                ex.emomSeconds?.let { "EMOM " + formatInterval(it) },
             ).joinToString(" · ")
             Row(
                 Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).clickable { setupOpen = !setupOpen }.padding(vertical = 6.dp),
@@ -366,6 +368,18 @@ private fun ExerciseEditor(
                     FilterChip(!ex.oneSide && !ex.hold, onClick = { onChange(ex.copy(oneSide = false, hold = false)) }, label = { Text("Normal") })
                     FilterChip(ex.oneSide, onClick = { onChange(ex.copy(oneSide = true, hold = false)) }, label = { Text("One side") })
                     FilterChip(ex.hold, onClick = { onChange(ex.copy(hold = true, oneSide = false)) }, label = { Text("Hold") })
+                }
+                // EMOM: one set every interval, a round per set (the timer starts from the workout).
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("EMOM", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilterChip(ex.emomSeconds == null, onClick = { onChange(ex.copy(emomSeconds = null)) }, label = { Text("Off") })
+                    (listOfNotNull(ex.emomSeconds?.takeIf { it !in PLAN_EMOM_CHOICES }) + PLAN_EMOM_CHOICES).forEach { s ->
+                        FilterChip(ex.emomSeconds == s, onClick = { onChange(ex.copy(emomSeconds = s)) }, label = { Text("Every " + formatInterval(s)) })
+                    }
                 }
                 // Grip or handle: each one keeps its own weights.
                 if (showGrip) Row(
@@ -415,3 +429,6 @@ internal fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int)
         IconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) { Icon(Icons.Default.Add, "More $label") }
     }
 }
+
+/** EMOM intervals offered in the plan editor (the workout's EMOM dialog has finer steps). */
+private val PLAN_EMOM_CHOICES = listOf(30, 45, 60, 90, 120)

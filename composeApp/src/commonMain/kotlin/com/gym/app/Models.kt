@@ -86,6 +86,8 @@ data class PlanExercise(
     val hold: Boolean = false,
     /** Grip or handle, e.g. "Wide grip" or "V-handle"; null = not set. Weights are kept per grip. */
     val grip: String? = null,
+    /** Done as an EMOM: a set at the start of every this many seconds, one round per set; null = off. */
+    val emomSeconds: Int? = null,
 )
 
 /**
@@ -164,6 +166,8 @@ data class WorkoutExercise(
     val hold: Boolean = false,
     /** Grip or handle, e.g. "Wide grip" or "V-handle"; null = not set. Weights are kept per grip. */
     val grip: String? = null,
+    /** Done as an EMOM: a set at the start of every this many seconds, one round per set; null = off. */
+    val emomSeconds: Int? = null,
 )
 
 @Serializable

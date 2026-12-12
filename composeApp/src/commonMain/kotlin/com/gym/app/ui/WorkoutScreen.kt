@@ -125,6 +125,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
     val memory by vm.memory.collectAsState()
 
     val restEndsAt by vm.rest.endsAt.collectAsState()
+    val emomRunning by vm.emom.running.collectAsState()
     // Saved warm-up routines for the muscles this workout trains (from the Saved tab).
     val savedLinks by vm.recipes.list.collectAsState()
     val ownList by vm.ownExercises.list.collectAsState()
@@ -172,7 +173,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
     val scope = rememberCoroutineScope()
     Scaffold(
         bottomBar = {
-            restEndsAt?.let { end -> RestBar(end, onAdjust = vm.rest::adjust, onSkip = { vm.rest.stop() }) }
+            val emom = emomRunning?.takeIf { it.workoutId == workout?.id }
+            if (emom != null) EmomBar(emom, onExtend = { by -> workout?.let { vm.extendEmom(it, sets, by) } }, onStop = { vm.emom.stop() })
+            else restEndsAt?.let { end -> RestBar(end, onAdjust = vm.rest::adjust, onSkip = { vm.rest.stop() }) }
         },
         topBar = {
             TopAppBar(
