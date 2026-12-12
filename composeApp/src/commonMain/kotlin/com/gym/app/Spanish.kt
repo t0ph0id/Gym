@@ -153,6 +153,10 @@ internal val SPANISH: Map<String, String> = mapOf(
     // Workout screen
     "Workout" to "Entrenamiento",
     "Full body" to "Cuerpo completo",
+    "Deadlifts" to "Peso muerto",
+    "Calves" to "Gemelos",
+    "Hamstrings" to "Isquiotibiales",
+    "Adductors" to "Aductores",
     "Name it for me" to "Poner nombre automáticamente",
     "{0} & {1}" to "{0} y {1}",
     "Live · {0} · {1} of {2} done" to "En directo · {0} · {1} de {2} hechos",

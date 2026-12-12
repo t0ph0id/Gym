@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import com.gym.app.t
+import com.gym.app.PLAN_NAME_MAX
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -141,7 +142,7 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
             item {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(40) },
+                    onValueChange = { name = it.take(PLAN_NAME_MAX) },
                     label = { Text("Plan name") },
                     placeholder = { Text("e.g. Push day") },
                     singleLine = true,

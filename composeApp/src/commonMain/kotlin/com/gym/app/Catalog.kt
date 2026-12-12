@@ -109,6 +109,9 @@ object Catalog {
             ex("Back extension", Equipment.Bodyweight, "Hyperextensions_Back_Extensions")
             ex("Smith bent-over row", Equipment.Smith, "Smith_Machine_Bent_Over_Row")
             ex("Smith inverted row", Equipment.Smith)
+            ex("Smith behind-the-back shrug", Equipment.Smith, "Smith_Machine_Behind_the_Back_Shrug")
+            ex("Smith shrug", Equipment.Smith)
+            ex("Shrug", Equipment.Dumbbell, "Dumbbell_Shrug")
         }
         group(Muscle.Shoulders) {
             ex("Overhead press", Equipment.Barbell, "Standing_Military_Press")
@@ -117,7 +120,6 @@ object Catalog {
             ex("Lateral raise", Equipment.Dumbbell, "Side_Lateral_Raise")
             ex("Front raise", Equipment.Dumbbell, "Front_Dumbbell_Raise")
             ex("Rear delt fly", Equipment.Dumbbell, "Seated_Bent-Over_Rear_Delt_Raise")
-            ex("Shrug", Equipment.Dumbbell, "Dumbbell_Shrug")
             ex("Upright row", Equipment.Barbell, "Upright_Barbell_Row")
             ex("Kettlebell press", Equipment.Kettlebell, "Alternating_Kettlebell_Press")
             ex("Kettlebell push press", Equipment.Kettlebell, "One-Arm_Kettlebell_Push_Press")
@@ -129,8 +131,6 @@ object Catalog {
             ex("Smith shoulder press", Equipment.Smith, "Smith_Machine_Overhead_Shoulder_Press")
             ex("Smith upright row", Equipment.Smith, "Smith_Machine_Upright_Row")
             ex("Cable upright row", Equipment.Cable, "Upright_Cable_Row")
-            ex("Smith shrug", Equipment.Smith)
-            ex("Smith behind-the-back shrug", Equipment.Smith, "Smith_Machine_Behind_the_Back_Shrug")
         }
         group(Muscle.Biceps) {
             ex("Barbell curl", Equipment.Barbell, "Barbell_Curl")
@@ -177,19 +177,19 @@ object Catalog {
             ex("Smith reverse lunge", Equipment.Smith)
             ex("Smith stiff-legged deadlift", Equipment.Smith, "Smith_Machine_Stiff-Legged_Deadlift")
             ex("Smith Romanian deadlift", Equipment.Smith, "Smith_Machine_Stiff-Legged_Deadlift")
+            ex("Good morning", Equipment.Barbell, "Good_Morning")
             ex("Smith calf raise", Equipment.Smith, "Smith_Machine_Calf_Raise")
+            ex("Hip adduction machine", Equipment.Machine, "Thigh_Adductor")
         }
         group(Muscle.Glutes) {
             ex("Hip thrust", Equipment.Barbell, "Barbell_Hip_Thrust")
             // Pictured with a barbell: the same movement as the machine.
             ex("Hip thrust machine", Equipment.Machine, "Barbell_Hip_Thrust")
             ex("Sumo deadlift", Equipment.Barbell, "Sumo_Deadlift")
-            ex("Good morning", Equipment.Barbell, "Good_Morning")
             ex("Kettlebell swing", Equipment.Kettlebell, "One-Arm_Kettlebell_Swings")
             ex("Glute bridge", Equipment.Bodyweight, "Butt_Lift_Bridge")
             ex("Cable kickback", Equipment.Cable, "One-Legged_Cable_Kickback")
             ex("Hip abduction machine", Equipment.Machine, "Thigh_Abductor")
-            ex("Hip adduction machine", Equipment.Machine, "Thigh_Adductor")
             ex("Smith hip thrust", Equipment.Smith)
         }
         group(Muscle.Core) {

@@ -153,25 +153,78 @@ fun rankDays(
 }
 
 /**
- * A plan name from what its exercises mainly work, like the names people give their days:
- * "Chest & Triceps", "Legs, Glutes & Core"; four or more main muscles make "Full body", and only
- * cardio or unknown exercises make "Cardio" or "Workout". A name already in [taken] gets " 2", " 3"…
+ * A plan name from what its exercises work, like the names people give their days. With up to three
+ * kinds of exercise it names each, in plan order and as specifically as is natural: "Chest & Triceps",
+ * "Deadlifts, Glutes, Adductors & Calves" (calves, hamstrings, adductors and deadlifts get their own
+ * name unless there's a general legs exercise to fold them into; four kinds only if that fits). With more, it names the main muscles ("Legs & Shoulders"),
+ * or "Full body" for four or more. Only cardio or unknown exercises make "Cardio" or "Workout".
+ * A name already in [taken] gets " 2", " 3"…
  */
 fun planNameFor(exerciseNames: List<String>, own: Map<String, Muscle> = emptyMap(), taken: Collection<String> = emptyList()): String {
+    val base = specificName(exerciseNames, own) ?: broadName(exerciseNames, own)
+    val used = taken.map { it.trim().lowercase() }.toSet()
+    if (base.lowercase() !in used) return base
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it.lowercase() !in used }
+}
+
+/** What an exercise counts as in a specific name: its muscle, or a part of it (see [specificName]). */
+private sealed interface NamePart {
+    data class Of(val muscle: Muscle) : NamePart
+    data class Part(val target: Target) : NamePart
+    data object Deadlifts : NamePart
+}
+
+/** Names each kind of exercise, if there are at most three; null otherwise. */
+private fun specificName(exerciseNames: List<String>, own: Map<String, Muscle>): String? {
+    var parts = exerciseNames.mapNotNull { name ->
+        val muscle = muscleOf(name, own)?.takeIf { it in PLANNED_MUSCLES } ?: return@mapNotNull null
+        val target = targetOf(name, muscle)
+        when {
+            muscle == Muscle.Legs && target in listOf(Target.Calves, Target.Hamstrings, Target.Adductors) -> NamePart.Part(target!!)
+            muscle == Muscle.Back && target == Target.LowerBack && "deadlift" in name.lowercase() -> NamePart.Deadlifts
+            else -> NamePart.Of(muscle)
+        }
+    }
+    // A leg day with squats or presses is just "Legs", whatever else it has for the legs.
+    if (NamePart.Of(Muscle.Legs) in parts) parts = parts.map { if (it is NamePart.Part || it == NamePart.Deadlifts) NamePart.Of(Muscle.Legs) else it }
+    val kinds = parts.distinct()
+    val regions = kinds.map {
+        when (it) {
+            is NamePart.Of -> it.muscle
+            is NamePart.Part -> it.target.region
+            NamePart.Deadlifts -> Muscle.Back
+        }
+    }.distinct()
+    // Up to three kinds, or four if they're still only three muscle groups and the name fits.
+    if (kinds.isEmpty() || kinds.size > 4 || regions.size > 3) return null
+    val name = joinNames(kinds.map {
+        when (it) {
+            is NamePart.Of -> muscleName(it.muscle)
+            is NamePart.Part -> t(it.target.label)
+            NamePart.Deadlifts -> t("Deadlifts")
+        }
+    })
+    return name.takeIf { kinds.size <= 3 || it.length <= PLAN_NAME_MAX }
+}
+
+/** The longest plan name the editor takes. */
+const val PLAN_NAME_MAX = 40
+
+/** The main muscles (each at least a quarter of the exercises), or "Full body" for four or more. */
+private fun broadName(exerciseNames: List<String>, own: Map<String, Muscle>): String {
     val regions = exerciseNames.mapNotNull { targetOf(it, own)?.region ?: muscleOf(it, own) }
     val planned = regions.filter { it in PLANNED_MUSCLES }
     val counts = planned.groupingBy { it }.eachCount()
     val main = counts.entries.filter { it.value * 4 >= planned.size }
         .sortedWith(compareByDescending<Map.Entry<Muscle, Int>> { it.value }.thenBy { PLANNED_MUSCLES.indexOf(it.key) })
         .map { it.key }
-    val names = main.map { muscleName(it) }
-    val base = when {
+    return when {
         main.isEmpty() -> if (Muscle.FullBody in regions) t("Cardio") else t("Workout")
         main.size >= 4 -> t("Full body")
-        main.size == 1 -> names[0]
-        else -> t("{0} & {1}", names.dropLast(1).joinToString(", "), names.last())
+        else -> joinNames(main.map { muscleName(it) })
     }
-    val used = taken.map { it.trim().lowercase() }.toSet()
-    if (base.lowercase() !in used) return base
-    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it.lowercase() !in used }
 }
+
+/** "Chest", "Chest & Triceps", "Legs, Glutes & Core". */
+private fun joinNames(names: List<String>): String =
+    if (names.size == 1) names[0] else t("{0} & {1}", names.dropLast(1).joinToString(", "), names.last())
