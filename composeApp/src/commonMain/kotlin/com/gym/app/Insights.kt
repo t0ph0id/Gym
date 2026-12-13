@@ -105,6 +105,14 @@ fun Workout.matches(query: String, gymName: String): Boolean {
 
 // ---- partner's position in a live workout ----
 
+/**
+ * [set]'s number among its person's working sets of that exercise (1, 2, 3...); 0 for a warm-up set.
+ * Counted, not read from the order, since warm-ups and removed sets leave gaps.
+ */
+fun setNumber(set: WorkoutSet, sets: List<WorkoutSet>): Int =
+    if (set.warmUp) 0
+    else sets.count { it.exerciseId == set.exerciseId && it.uid == set.uid && !it.warmUp && it.order < set.order } + 1
+
 /** "Leg press, set 3": what [member] is on in a running workout, and when they last touched it. */
 data class Position(val exerciseId: String, val exerciseName: String, val setNumber: Int, val at: Long)
 
@@ -120,7 +128,7 @@ fun positionOf(member: String, workout: Workout, sets: List<WorkoutSet>, now: Lo
         sets.filter { it.exerciseId == last.exerciseId && it.uid == last.uid && !it.done && it.order > last.order }
             .minByOrNull { it.order } ?: last
     } else last
-    return Position(exercise.id, exercise.name, current.order + 1, last.updatedAt)
+    return Position(exercise.id, exercise.name, setNumber(current, sets), last.updatedAt)
 }
 
 /**
@@ -143,7 +151,7 @@ const val DEFAULT_WORKOUT_NAME = "Workout"
  */
 fun autoWorkoutName(workout: Workout, sets: List<WorkoutSet>, own: Map<String, Muscle> = emptyMap()): String? {
     val regionOf = workout.exercises.associate { ex -> ex.id to (targetOf(ex.name, own)?.region ?: muscleOf(ex.name, own)) }
-    val perRegion = sets.filter { it.done }.mapNotNull { regionOf[it.exerciseId] }
+    val perRegion = sets.filter { it.counts }.mapNotNull { regionOf[it.exerciseId] }
         .filter { it in PLANNED_MUSCLES }.groupingBy { it }.eachCount()
     val total = perRegion.values.sum()
     if (total == 0) return if (!workout.warmUp.isEmpty || !workout.mobility.isEmpty) "Cardio" else null

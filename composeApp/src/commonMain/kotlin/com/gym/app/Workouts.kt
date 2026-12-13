@@ -87,7 +87,8 @@ fun daysAgoLabel(days: Int): String = when (days) {
 data class MissingSetValues(val weight: Boolean, val reps: Boolean, val useWeight: Double?, val useReps: Int?, val from: WorkoutSet?)
 
 fun missingOnTick(set: WorkoutSet, theirSets: List<WorkoutSet>, bodyweight: Boolean): MissingSetValues? {
-    val others = theirSets.filter { it.id != set.id && it.exerciseId == set.exerciseId && it.uid == set.uid }
+    // A warm-up takes its numbers from other warm-ups, a working set from working sets.
+    val others = theirSets.filter { it.id != set.id && it.exerciseId == set.exerciseId && it.uid == set.uid && it.warmUp == set.warmUp }
     val noWeightOnPurpose = bodyweight || others.any { it.done && it.weight == null }
     val weight = set.weight == null && !noWeightOnPurpose
     val reps = set.reps == null
@@ -228,3 +229,40 @@ private fun broadName(exerciseNames: List<String>, own: Map<String, Muscle>): St
 /** "Chest", "Chest & Triceps", "Legs, Glutes & Core". */
 private fun joinNames(names: List<String>): String =
     if (names.size == 1) names[0] else t("{0} & {1}", names.dropLast(1).joinToString(", "), names.last())
+
+// ---- warm-up sets ----
+
+/** Where a set goes among [others] (one person's sets of one exercise): after the last warm-up, or after the last working set. */
+fun orderFor(warmUp: Boolean, others: List<WorkoutSet>): Int =
+    if (warmUp) (others.filter { it.warmUp }.maxOfOrNull { it.order } ?: (WARM_UP_ORDER - 1)) + 1
+    else (others.filter { !it.warmUp }.maxOfOrNull { it.order } ?: -1) + 1
+
+/**
+ * A new warm-up set for [member], after their other warm-ups in [existing]: like the last warm-up,
+ * else half the working weight (rounded down to 2.5 kg; empty for bodyweight) for 10 reps.
+ */
+fun newWarmUpSet(
+    existing: List<WorkoutSet>,
+    exercise: WorkoutExercise,
+    member: String,
+    id: String,
+    updatedBy: String,
+    now: Long,
+    rememberedWeight: () -> Double?,
+): WorkoutSet {
+    val theirs = existing.filter { it.uid == member && it.exerciseId == exercise.id }
+    val lastWarmUp = theirs.filter { it.warmUp }.maxByOrNull { it.order }
+    val working = theirs.filter { !it.warmUp }.minByOrNull { it.order }?.weight ?: rememberedWeight()
+    val half = working?.let { w -> kotlin.math.floor(w / 2 / 2.5) * 2.5 }?.takeIf { it > 0 }
+    return WorkoutSet(
+        id = id,
+        exerciseId = exercise.id,
+        uid = member,
+        order = orderFor(true, theirs),
+        weight = lastWarmUp?.weight ?: half,
+        reps = lastWarmUp?.reps ?: 10,
+        warmUp = true,
+        updatedBy = updatedBy,
+        updatedAt = now,
+    )
+}

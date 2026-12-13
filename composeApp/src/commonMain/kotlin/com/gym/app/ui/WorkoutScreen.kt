@@ -1,5 +1,14 @@
 package com.gym.app.ui
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Link
+import com.gym.app.circuitRuns
+import com.gym.app.circuitProgress
+import com.gym.app.nextInCircuit
 import com.gym.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -317,11 +326,25 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 if (workout.exercises.isEmpty()) {
                     item { EmptyState(t("No exercises yet"), t("Pick from the catalogue below.")) }
                 }
+                val circuits = circuitRuns(workout.exercises) { it.circuitId }
+                fun circuitOf(index: Int) = circuits.firstOrNull { index in it }
                 if (readOnly) {
-                    items(workout.exercises, key = { it.id }) { ex ->
-                        FinishedExerciseCard(vm, ex, setsByExercise[ex.id].orEmpty(), members) { editing = true }
+                    itemsIndexed(workout.exercises, key = { _, ex -> ex.id }) { index, ex ->
+                        CircuitFrame(circuitOf(index), index, t("Circuit")) {
+                            FinishedExerciseCard(vm, ex, setsByExercise[ex.id].orEmpty(), members) { editing = true }
+                        }
                     }
                 } else itemsIndexed(workout.exercises, key = { _, ex -> ex.id }) { index, ex ->
+                    val run = circuitOf(index)
+                    val header = run?.takeIf { it.first == index }?.let { r ->
+                        val progress = circuitProgress(workout.exercises.slice(r), sets, vm.uid)
+                        when {
+                            !active || !workout.includes(vm.uid) -> t("Circuit")
+                            progress.finished -> t("Circuit · all {0} rounds done", progress.rounds)
+                            else -> t("Circuit · round {0} of {1}", progress.round, progress.rounds)
+                        }
+                    }
+                    CircuitFrame(run, index, header) {
                     ExerciseCard(
                         vm = vm,
                         workout = workout,
@@ -333,11 +356,24 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                         canMoveDown = index < workout.exercises.lastIndex,
                         // U2: when you tick the last set of an exercise, bring the next one into view.
                         onAllDone = {
-                            if (index < workout.exercises.lastIndex) {
+                            if (run == null && index < workout.exercises.lastIndex) {
                                 scope.launch { listState.animateScrollToItem(firstCard + index + 1) }
                             }
                         },
+                        inCircuit = run != null,
+                        joinedWithNext = run != null && index < run.last,
+                        lastInCircuit = run == null || index == run.last,
+                        // In a circuit, each tick takes you on to its next exercise (round again after the last).
+                        onTicked = { ticked ->
+                            if (run != null) {
+                                val now = sets.map { if (it.id == ticked.id) ticked else it }
+                                val next = nextInCircuit(run, index, workout.exercises, now, vm.uid)
+                                    ?: (run.last + 1).takeIf { it <= workout.exercises.lastIndex }
+                                if (next != null) scope.launch { listState.animateScrollToItem(firstCard + next) }
+                            }
+                        },
                     )
+                    }
                 }
                 if (!readOnly) item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -547,4 +583,31 @@ private fun RestBar(endsAt: Long, onAdjust: (Int) -> Unit, onSkip: () -> Unit) {
 private fun fingerprint(workout: Workout?, sets: List<WorkoutSet>): Any? = workout?.let { w ->
     w.exercises.map { listOf(it.id, it.name, it.gymId, it.brand, it.oneSide, it.hold, it.grip) } to
         sets.map { listOf(it.id, it.exerciseId, it.uid, it.order, it.weight, it.reps, it.done) }.sortedBy { it[0] as String }
+}
+
+/**
+ * An exercise card, with a bar down its left side when it's in a circuit ([run], the circuit's
+ * exercises) and [header] over the circuit's first one.
+ */
+@Composable
+private fun CircuitFrame(run: IntRange?, index: Int, header: String?, content: @Composable () -> Unit) {
+    if (run == null) {
+        content()
+        return
+    }
+    val accent = MaterialTheme.colorScheme.secondary
+    Column {
+        if (index == run.first && header != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)) {
+                Icon(Icons.Default.Link, null, Modifier.size(16.dp), tint = accent)
+                Spacer(Modifier.width(6.dp))
+                Text(header, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = accent)
+            }
+        }
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(accent, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.weight(1f)) { content() }
+        }
+    }
 }

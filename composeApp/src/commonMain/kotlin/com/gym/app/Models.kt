@@ -88,6 +88,11 @@ data class PlanExercise(
     val grip: String? = null,
     /** Done as an EMOM: a set at the start of every this many seconds, one round per set; null = off. */
     val emomSeconds: Int? = null,
+    /**
+     * Done as a circuit with the exercises next to it that share this id: one set of each in turn,
+     * then round again. null = on its own.
+     */
+    val circuitId: String? = null,
 )
 
 /**
@@ -168,6 +173,11 @@ data class WorkoutExercise(
     val grip: String? = null,
     /** Done as an EMOM: a set at the start of every this many seconds, one round per set; null = off. */
     val emomSeconds: Int? = null,
+    /**
+     * Done as a circuit with the exercises next to it that share this id: one set of each in turn,
+     * then round again. null = on its own.
+     */
+    val circuitId: String? = null,
 )
 
 @Serializable
@@ -234,7 +244,18 @@ data class WorkoutSet(
     val done: Boolean = false,
     val updatedBy: String = "",
     val updatedAt: Long = 0,
-)
+    /**
+     * A warm-up set (lighter, before the working sets): kept in the workout but left out of personal
+     * bests, last weights, progress, muscle balance and EMOM rounds. Ordered from [WARM_UP_ORDER].
+     */
+    val warmUp: Boolean = false,
+) {
+    /** Ticked and a working set: what stats count. */
+    val counts: Boolean get() = done && !warmUp
+}
+
+/** Warm-up sets are ordered from here up, so they sort before the working sets (0, 1, 2...). */
+const val WARM_UP_ORDER = -1000
 
 /** An exercise one of you added that isn't in the built-in [Catalog]; shared by the pair. */
 @Serializable

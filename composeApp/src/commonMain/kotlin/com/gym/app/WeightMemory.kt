@@ -147,7 +147,7 @@ class WeightMemory(
         previous: WeightMemory = this,
     ): List<WorkoutSet> =
         sets.mapNotNull { s ->
-            if (s.done) return@mapNotNull null
+            if (s.done || s.warmUp) return@mapNotNull null
             val exBefore = before.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
             val exAfter = after.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
             val old = previous.weight(s.uid, before, exBefore)
@@ -202,7 +202,7 @@ class WeightMemory(
             for (ex in workout.exercises) {
                 if (exerciseKey(ex.name).isEmpty()) continue
                 // Only ticked sets count (un-ticked ones still hold pre-filled numbers nobody lifted).
-                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }.sortedBy { it.order }
+                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.counts }.sortedBy { it.order }
                 val keys = weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)
 
                 counted.lastOrNull { it.weight != null }?.weight?.let { w ->
@@ -275,7 +275,7 @@ class WeightMemory(
             }
             for (ex in workout.exercises) {
                 if (exerciseKey(ex.name).isEmpty()) continue
-                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }.sortedBy { it.order }
+                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.counts }.sortedBy { it.order }
                 if (counted.isEmpty()) continue
                 for (key in weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)) {
                     val newer = (last[key]?.at ?: Long.MIN_VALUE) > at
@@ -295,7 +295,7 @@ class WeightMemory(
         sets.map { it.uid }.distinct().flatMap { member ->
             workout.exercises.mapNotNull { ex ->
                 if (exerciseKey(ex.name).isEmpty()) return@mapNotNull null
-                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.done }
+                val counted = sets.filter { it.uid == member && it.exerciseId == ex.id && it.counts }
                 if (counted.isEmpty()) return@mapNotNull null
                 val gymId = gymOf(workout, ex)
                 val top = topSet(counted, ex.hold)

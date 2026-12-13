@@ -351,6 +351,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                     hold = it.hold,
                     grip = it.grip,
                     emomSeconds = it.emomSeconds,
+                    circuitId = it.circuitId,
                 )
             },
             startedAt = nowMillis(),
@@ -400,6 +401,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
                 if (after.weight != before.weight) "weight" to after.weight
                 if (after.reps != before.reps) "reps" to after.reps
                 if (after.done != before.done) "done" to after.done
+                if (after.warmUp != before.warmUp) "warmUp" to after.warmUp
+                if (after.order != before.order) "order" to after.order
                 "updatedBy" to me
                 "updatedAt" to now
             }
@@ -408,7 +411,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     fun addSet(workout: Workout, exercise: WorkoutExercise, member: String, existing: List<WorkoutSet>) {
         val pid = currentPid
-        val last = existing.maxByOrNull { it.order }
+        val last = existing.filter { !it.warmUp }.maxByOrNull { it.order }
         val set = WorkoutSet(
             id = newId(),
             exerciseId = exercise.id,
@@ -422,13 +425,29 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         task { repo.saveSet(pid, workout.id, set) }
     }
 
+    /**
+     * Adds a warm-up set for [member] after their other warm-ups (so before the working sets): like
+     * the last warm-up, or the first one at half the working weight (to 2.5 kg) for 10 reps.
+     */
+    fun addWarmUpSet(workout: Workout, exercise: WorkoutExercise, member: String, existing: List<WorkoutSet>) {
+        val pid = currentPid
+        val set = newWarmUpSet(existing, exercise, member, newId(), uid, nowMillis()) { memory.value.weight(member, workout, exercise) }
+        task { repo.saveSet(pid, workout.id, set) }
+    }
+
+    /** Makes [set] a warm-up (moved after the other warm-ups) or a working set again (moved to the end). */
+    fun setWarmUp(wid: String, set: WorkoutSet, warmUp: Boolean, existing: List<WorkoutSet>) {
+        if (set.warmUp == warmUp) return
+        updateSet(wid, set, set.copy(warmUp = warmUp, order = orderFor(warmUp, existing.filter { it.id != set.id })))
+    }
+
     /** Adds [by] rounds to the running EMOM, and your sets to match. */
     fun extendEmom(workout: Workout, sets: List<WorkoutSet>, by: Int) {
         val running = emom.running.value ?: return
         val exercise = workout.exercises.firstOrNull { it.id == running.exerciseId } ?: return
         emom.extend(by)
         val rounds = emom.running.value?.rounds ?: return
-        val mine = sets.filter { it.exerciseId == exercise.id && it.uid == uid }
+        val mine = sets.filter { it.exerciseId == exercise.id && it.uid == uid && !it.warmUp }
         topUpSets(workout, exercise, mine, rounds)
         if (exercise.targetSets < rounds) setEmom(workout, exercise.id, exercise.emomSeconds, rounds)
     }
@@ -449,7 +468,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         val pid = currentPid
         task { repo.deleteSet(pid, wid, set.id) }
         if (set.weight != null || set.done) {
-            undoNotice.value = UndoNotice(t("{0}'s set {1} removed", nameOf(set.uid), set.order + 1)) {
+            val what = if (set.warmUp) t("{0}'s warm-up set removed", nameOf(set.uid)) else t("{0}'s set {1} removed", nameOf(set.uid), set.order + 1)
+            undoNotice.value = UndoNotice(what) {
                 task { repo.saveSet(pid, wid, set) }
             }
         }
@@ -746,7 +766,6 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         }
     }
 
-    /** Moves an exercise up (-1) or down (+1) in the workout. */
     /** Sets an exercise's EMOM interval (null = off), kept on the workout so a repeat or plan keeps it. */
     fun setEmom(workout: Workout, exerciseId: String, seconds: Int?, rounds: Int? = null, reps: Int? = null) {
         editExercises(workout.id) { list ->
@@ -772,6 +791,18 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         emom.start(workout.id, exercise.id, exercise.name, rounds, seconds, nowMillis())
     }
 
+    /** Does the exercise as a circuit with the next one ([join]), or takes it out of its circuit. */
+    fun setCircuit(workout: Workout, exerciseId: String, join: Boolean) {
+        val id = newId()
+        editExercises(workout.id) { list ->
+            val i = list.indexOfFirst { it.id == exerciseId }
+            if (i < 0) list
+            else if (join) joinWithNext(list, i, id, { it.circuitId }) { e, c -> e.copy(circuitId = c) }
+            else leaveCircuit(list, i, id, { it.circuitId }) { e, c -> e.copy(circuitId = c) }
+        }
+    }
+
+    /** Moves an exercise up (-1) or down (+1) in the workout. */
     fun moveExercise(workout: Workout, exerciseId: String, delta: Int) {
         editExercises(workout.id) { current ->
             val list = current.toMutableList()

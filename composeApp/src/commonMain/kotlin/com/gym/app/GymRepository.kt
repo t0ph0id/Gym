@@ -483,4 +483,5 @@ internal fun WorkoutExercise.toFirestoreMap(): Map<String, Any?> = mapOf(
     "hold" to hold,
     "grip" to grip,
     "emomSeconds" to emomSeconds,
+    "circuitId" to circuitId,
 )

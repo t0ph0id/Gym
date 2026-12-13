@@ -10,6 +10,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UnfoldLess
@@ -62,6 +66,7 @@ import com.gym.app.WeightMemory
 import com.gym.app.Workout
 import com.gym.app.WorkoutExercise
 import com.gym.app.WorkoutSet
+import com.gym.app.setNumber
 import com.gym.app.exerciseLabel
 import com.gym.app.formatWeight
 import com.gym.app.nowMillis
@@ -71,6 +76,7 @@ import kotlinx.coroutines.delay
 
 /* One exercise in a workout: both people's sets, its menu and dialogs, and the collapsed form. */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExerciseCard(
     vm: GymViewModel,
@@ -82,6 +88,12 @@ internal fun ExerciseCard(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onAllDone: () -> Unit,
+    /** In a circuit: whether it's joined to the next exercise, and whether it's the circuit's last. */
+    inCircuit: Boolean = false,
+    joinedWithNext: Boolean = false,
+    lastInCircuit: Boolean = true,
+    /** You ticked this working set (in a circuit, to go on to its next exercise). */
+    onTicked: (WorkoutSet) -> Unit = {},
 ) {
     var cardMenu by remember { mutableStateOf(false) }
     var editingNoteFor by remember { mutableStateOf<String?>(null) }
@@ -162,6 +174,16 @@ internal fun ExerciseCard(
                             leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
                             onClick = { cardMenu = false; vm.moveExercise(workout, exercise.id, +1) },
                         )
+                        if (canMoveDown && !joinedWithNext) DropdownMenuItem(
+                            text = { Text(t("Circuit with next")) },
+                            leadingIcon = { Icon(Icons.Default.Link, null) },
+                            onClick = { cardMenu = false; vm.setCircuit(workout, exercise.id, join = true) },
+                        )
+                        if (inCircuit) DropdownMenuItem(
+                            text = { Text(t("Take out of circuit")) },
+                            leadingIcon = { Icon(Icons.Default.LinkOff, null) },
+                            onClick = { cardMenu = false; vm.setCircuit(workout, exercise.id, join = false) },
+                        )
                         if (active) DropdownMenuItem(
                             text = { Text(t("EMOM timer")) },
                             leadingIcon = { Icon(Icons.Default.Timer, null) },
@@ -210,7 +232,7 @@ internal fun ExerciseCard(
                 )
             }
             // EMOM rounds default to your sets (at least the target), so 10 rounds means 10 sets to tick.
-            val mySets = sets.filter { it.uid == vm.uid }
+            val mySets = sets.filter { it.uid == vm.uid && !it.warmUp }
             val emomRounds = maxOf(mySets.size, exercise.targetSets)
             val emomReps = mySets.filter { !it.done }.maxByOrNull { it.order }?.reps ?: exercise.targetReps
             if (active && exercise.emomSeconds != null) {
@@ -246,7 +268,7 @@ internal fun ExerciseCard(
             val tryNext = if (!active) emptyMap() else members.associateWith { member ->
                 val next = memory.suggestion(member, workout, exercise) ?: return@associateWith null
                 val top = memory.lastTime(member, workout, exercise)?.sets?.mapNotNull { it.weight }?.maxOrNull()
-                val open = sets.filter { it.uid == member && !it.done && (it.weight == null || it.weight == top) }
+                val open = sets.filter { it.uid == member && !it.done && !it.warmUp && (it.weight == null || it.weight == top) }
                 if (open.isEmpty()) null else next to open
             }
             val showTryNext = tryNext.values.any { it != null }
@@ -291,20 +313,30 @@ internal fun ExerciseCard(
                             NoteLine(memory.note(member, workout, exercise)) { editingNoteFor = member }
                         }
                         // In every column when anyone has sets, so both people's rows stay level.
-                        if (sets.isNotEmpty()) SetHeader(exercise.hold)
+                        val unit = repsWord(exercise.hold, exercise.name)
+                        if (sets.isNotEmpty()) SetHeader(exercise.hold, unit)
                         fun save(s: WorkoutSet, updated: WorkoutSet) {
                             vm.updateSet(workout.id, s, updated)
                             // U4: ticking a set off starts the rest timer on this phone.
                             // Not during an EMOM: its clock, not a rest, says when the next set starts.
-                            if (active && updated.done && !s.done && vm.emom.running.value == null) vm.rest.start()
+                            // In a circuit, only after its last exercise (the end of a round).
+                            val ticked = active && updated.done && !s.done
+                            if (ticked && vm.emom.running.value == null && (lastInCircuit || updated.warmUp)) vm.rest.start()
                             // In an EMOM, ticking a heavier (or lighter) set moves your later sets to it.
-                            if (active && updated.done && !s.done && member == vm.uid && vm.emom.running.value?.exerciseId == exercise.id) {
-                                carryWeight(updated, theirs).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
+                            if (ticked && !updated.warmUp && member == vm.uid && vm.emom.running.value?.exerciseId == exercise.id) {
+                                carryWeight(updated, theirs.filter { !it.warmUp }).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
                             }
+                            if (ticked && !updated.warmUp && member == vm.uid) onTicked(updated)
                         }
                         theirs.forEach { s ->
                             key(s.id) {
-                                SetRow(s, vm.nameOf(member), accent, exercise.hold) { updated ->
+                                SetRow(
+                                    s, vm.nameOf(member), accent, exercise.hold,
+                                    number = setNumber(s, theirs),
+                                    unit = unit,
+                                    onWarmUp = { vm.setWarmUp(workout.id, s, it, theirs) },
+                                    onRemove = { vm.removeSet(workout.id, s) },
+                                ) { updated ->
                                     // Ticked without weight or reps: ask first.
                                     val missing = if (updated.done && !s.done)
                                         missingOnTick(updated, theirs, catalogEntry?.equipment == Equipment.Bodyweight) else null
@@ -325,13 +357,18 @@ internal fun ExerciseCard(
                                 onDismiss = { unfilled = null },
                             )
                         }
-                        Row {
+                        FlowRow {
                             TextButton(onClick = { vm.addSet(workout, exercise, member, theirs) }) { Text(t("+ Set"), color = accent) }
-                            if (theirs.isNotEmpty()) {
+                            // Removes the last working set (a warm-up goes from its number's menu).
+                            val lastSet = theirs.lastOrNull { !it.warmUp } ?: theirs.lastOrNull()
+                            if (lastSet != null) {
                                 // Undo in the snackbar if it had anything in it.
-                                TextButton(onClick = { vm.removeSet(workout.id, theirs.last()) }) {
+                                TextButton(onClick = { vm.removeSet(workout.id, lastSet) }) {
                                     Text(t("− Set"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                            }
+                            TextButton(onClick = { vm.addWarmUpSet(workout, exercise, member, theirs) }) {
+                                Text(t("+ Warm-up"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -356,7 +393,7 @@ internal fun PartnerPosition(name: String, workout: Workout, sets: List<WorkoutS
         Box(Modifier.size(8.dp).background(accent, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(
-            t("{0} · {1}, set {2}", name, pos.exerciseName, pos.setNumber) + " · " + if (minutes < 1) t("just now") else t("{0} min ago", minutes),
+            (if (pos.setNumber == 0) t("{0} · {1}, warm-up", name, pos.exerciseName) else t("{0} · {1}, set {2}", name, pos.exerciseName, pos.setNumber)) + " · " + if (minutes < 1) t("just now") else t("{0} min ago", minutes),
             style = MaterialTheme.typography.labelMedium,
             color = accent,
             maxLines = 1,
@@ -390,7 +427,7 @@ internal fun CollapsedExerciseCard(
                 Text(exerciseLabel(exercise.name, exercise.oneSide, exercise.grip, exercise.hold), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     members.mapNotNull { m ->
-                        val theirs = sets.filter { it.uid == m }
+                        val theirs = sets.filter { it.uid == m && !it.warmUp }
                         if (theirs.isEmpty()) return@mapNotNull null
                         val top = theirs.mapNotNull { it.weight }.maxOrNull()
                         vm.nameOf(m) + " " + setsLabel(theirs.size) + (top?.let { " · ${formatWeight(it)} kg" } ?: "")
@@ -440,14 +477,24 @@ internal fun FinishedExerciseCard(
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 members.forEach { m ->
-                    val done = sets.filter { it.uid == m && it.done }.sortedBy { it.order }
-                    if (done.isEmpty() && sets.none { it.uid == m }) return@forEach
+                    val ticked = sets.filter { it.uid == m && it.done }.sortedBy { it.order }
+                    val warmUps = ticked.filter { it.warmUp }
+                    val done = ticked.filter { !it.warmUp }
+                    if (ticked.isEmpty() && sets.none { it.uid == m }) return@forEach
                     val accent = if (m == vm.uid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(vm.nameOf(m)) }
                             append("  ")
-                            append(
+                            // Warm-ups first, faded: "warm-up 40 × 10 · 50 × 10, then 70 × 2 · ..."
+                            if (warmUps.isNotEmpty()) {
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                    append(t("warm-up") + " ")
+                                    append(warmUps.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") })
+                                    if (done.isNotEmpty()) append(", ")
+                                }
+                            }
+                            if (done.isNotEmpty() || warmUps.isEmpty()) append(
                                 if (done.isEmpty()) t("no sets")
                                 // No-break spaces keep "40 × 12" together when the line wraps.
                                 else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") },

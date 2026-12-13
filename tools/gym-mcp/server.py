@@ -410,6 +410,8 @@ def t_get_workout(args):
     for s in sorted(sets, key=lambda s: s.get("order", 0)):
         wt, reps = s.get("weight"), s.get("reps")
         label = f"{wt:g}x{reps}" if wt is not None and reps is not None else (f"{wt:g} kg" if wt is not None else f"{reps} reps")
+        if s.get("warmUp"):
+            label = "warm-up " + label
         by_ex[s.get("exerciseId")][name_of(s.get("uid"))].append(label + ("" if s.get("done") else " (not ticked)"))
     exercises = []
     for e in w.get("exercises", []):
@@ -425,6 +427,10 @@ def t_get_workout(args):
             item["grip"] = e["grip"]
         if e.get("gymId"):
             item["gym"] = gyms().get(e["gymId"], e["gymId"])
+        if e.get("emomSeconds"):
+            item["emom_seconds"] = e["emomSeconds"]
+        if e.get("circuitId"):
+            item["circuit"] = e["circuitId"]  # same id = done as a circuit, one set of each in turn
         item["sets"] = dict(by_ex.get(e.get("id"), {}))
         exercises.append(item)
     out["exercises"] = exercises
@@ -562,7 +568,7 @@ TOOLS = [
      "cardio minutes, watch calories/heart rate and personal bests. No individual sets (see get_workout).",
      {"since": {"type": "string", "description": "YYYY-MM-DD"}, "until": {"type": "string", "description": "YYYY-MM-DD"},
       "person": PERSON, "limit": {"type": "integer", "description": "Default 30"}}, t_list_workouts),
-    ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds.",
+    ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds; sets marked warm-up are not working sets; exercises with the same circuit id were done as a circuit.",
      {"id": {"type": "string", "description": "Workout id from list_workouts"}}, t_get_workout),
     ("exercise_history", "Progress of one exercise over time: top set, sets and volume per workout, per setup "
      "(gym, machine brand). machine: set when the setup is linked to the same machine at another gym, or is a "

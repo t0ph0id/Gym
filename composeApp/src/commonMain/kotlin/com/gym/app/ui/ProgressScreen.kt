@@ -419,7 +419,7 @@ fun WorkoutSummary(vm: GymViewModel, workout: Workout, sets: List<WorkoutSet>, m
                 // Skipped when they have nothing here (e.g. they hadn't joined the pair yet); my own line
                 // stays for a cardio-only workout, to add my watch's figures.
                 if (theirs.isEmpty() && m != vm.uid && workout.health[m] == null) return@forEach
-                val counted = theirs.filter { it.done } // only ticked sets were actually done
+                val counted = theirs.filter { it.counts } // only ticked working sets (not warm-ups)
                 val volume = counted.sumOf { (it.weight ?: 0.0) * (it.reps ?: 0) }
                 val accent = if (m == vm.uid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                 Text(

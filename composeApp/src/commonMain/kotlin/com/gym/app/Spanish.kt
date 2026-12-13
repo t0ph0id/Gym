@@ -343,4 +343,21 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Workout discarded" to "Entrenamiento descartado",
     "{0} removed" to "{0} quitado",
     "{0}'s set {1} removed" to "Serie {1} de {0} quitada",
+    "{0}'s warm-up set removed" to "Serie de calentamiento de {0} quitada",
+
+    // Warm-up sets and circuits
+    "lengths" to "tramos",
+    "{0}, warm-up set" to "{0}, serie de calentamiento",
+    "{0}: options" to "{0}: opciones",
+    "Make it a working set" to "Hacerla serie efectiva",
+    "Make it a warm-up set" to "Hacerla serie de calentamiento",
+    "Remove set" to "Quitar serie",
+    "+ Warm-up" to "+ Calentamiento",
+    "warm-up" to "calentamiento",
+    "{0} · {1}, warm-up" to "{0} · {1}, calentamiento",
+    "Circuit with next" to "En circuito con el siguiente",
+    "Take out of circuit" to "Sacar del circuito",
+    "Circuit" to "Circuito",
+    "Circuit · round {0} of {1}" to "Circuito · ronda {0} de {1}",
+    "Circuit · all {0} rounds done" to "Circuito · las {0} rondas hechas",
 )

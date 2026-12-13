@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -74,6 +76,9 @@ import com.gym.app.GRIP_SUGGESTIONS
 import com.gym.app.GymViewModel
 import com.gym.app.Plan
 import com.gym.app.PlanExercise
+import com.gym.app.circuitAt
+import com.gym.app.joinWithNext
+import com.gym.app.leaveCircuit
 import com.gym.app.PlatformBackHandler
 import com.gym.app.exerciseKey
 import com.gym.app.newId
@@ -167,8 +172,17 @@ fun PlanEditorScreen(vm: GymViewModel, planId: String?) {
                 )
             }
             itemsIndexed(exercises, key = { _, e -> e.id }) { i, ex ->
+                val run = circuitAt(exercises, i) { it.circuitId }
                 ExerciseEditor(
                     ex,
+                    inCircuit = run != null,
+                    joinedWithNext = run != null && i < run.last,
+                    onCircuit = { join ->
+                        val list = exercises.toList()
+                        val updated = if (join) joinWithNext(list, i, newId(), { it.circuitId }) { e, c -> e.copy(circuitId = c) }
+                        else leaveCircuit(list, i, newId(), { it.circuitId }) { e, c -> e.copy(circuitId = c) }
+                        updated.forEachIndexed { j, e -> if (exercises[j] != e) exercises[j] = e }
+                    },
                     brandOptions = vm.gyms.brandOptions(vm.homeGymId()),
                     onChange = { exercises[i] = it },
                     onSwap = { swappingIndex = i },
@@ -283,6 +297,9 @@ private fun ExerciseEditor(
     onMove: (Int) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    inCircuit: Boolean = false,
+    joinedWithNext: Boolean = false,
+    onCircuit: (join: Boolean) -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     val catalogEntry = findExercise(ex.name)
@@ -327,6 +344,16 @@ private fun ExerciseEditor(
                             leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
                             onClick = { menu = false; onMove(1) },
                         )
+                        if (canMoveDown && !joinedWithNext) DropdownMenuItem(
+                            text = { Text("Circuit with next") },
+                            leadingIcon = { Icon(Icons.Default.Link, null) },
+                            onClick = { menu = false; onCircuit(true) },
+                        )
+                        if (inCircuit) DropdownMenuItem(
+                            text = { Text("Take out of circuit") },
+                            leadingIcon = { Icon(Icons.Default.LinkOff, null) },
+                            onClick = { menu = false; onCircuit(false) },
+                        )
                         if (showGrip) DropdownMenuItem(
                             text = { Text("Add another grip") },
                             leadingIcon = { Icon(Icons.Default.Add, null) },
@@ -354,6 +381,7 @@ private fun ExerciseEditor(
                 if (showGrip) ex.grip ?: "any grip" else null,
                 if (showBrand) ex.brand ?: "any machine" else null,
                 ex.emomSeconds?.let { "EMOM " + formatInterval(it) },
+                if (joinedWithNext) "circuit with next ↓" else if (inCircuit) "end of circuit" else null,
             ).joinToString(" · ")
             Row(
                 Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).clickable { setupOpen = !setupOpen }.padding(vertical = 6.dp),

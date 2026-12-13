@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -63,10 +67,10 @@ internal fun PersonLabel(name: String, accent: Color) {
 
 /** "kg" and "reps" (a [hold]'s "secs") over the set boxes, lined up with [SetRow]. */
 @Composable
-internal fun SetHeader(hold: Boolean = false) {
+internal fun SetHeader(hold: Boolean = false, unit: String = repsWord(hold)) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Spacer(Modifier.width(14.dp))
-        listOf("kg" to 1.25f, (if (hold) t("secs") else t("reps")) to 1f).forEach { (label, weight) ->
+        Spacer(Modifier.width(SET_LABEL_WIDTH))
+        listOf("kg" to 1.25f, unit to 1f).forEach { (label, weight) ->
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
@@ -80,17 +84,52 @@ internal fun SetHeader(hold: Boolean = false) {
 }
 
 @Composable
-internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolean = false, onChange: (WorkoutSet) -> Unit) {
+internal fun SetRow(
+    set: WorkoutSet,
+    person: String,
+    accent: Color,
+    hold: Boolean = false,
+    /** Its number among the working sets; ignored for a warm-up, which shows "W". */
+    number: Int = set.order + 1,
+    unit: String = repsWord(hold),
+    /** Tapping the set's number opens a menu: make it a warm-up (or working) set, or remove it. */
+    onWarmUp: ((Boolean) -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    onChange: (WorkoutSet) -> Unit,
+) {
     // U11: TalkBack reads e.g. "Chris, set 2, weight in kilos, 80".
-    val who = t("{0}, set {1}", person, set.order + 1)
+    val who = if (set.warmUp) t("{0}, warm-up set", person) else t("{0}, set {1}", person, number)
     val haptics = LocalHapticFeedback.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            "${set.order + 1}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(14.dp),
-        )
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.alpha(if (set.warmUp) 0.75f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier.width(SET_LABEL_WIDTH).height(48.dp).clip(RoundedCornerShape(6.dp))
+                .then(if (onWarmUp != null || onRemove != null) Modifier.clickable { menu = true } else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (set.warmUp) "W" else "$number",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (set.warmUp) FontWeight.Bold else null,
+                color = if (set.warmUp) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { contentDescription = t("{0}: options", who) },
+            )
+            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                onWarmUp?.let { f ->
+                    DropdownMenuItem(
+                        text = { Text(if (set.warmUp) t("Make it a working set") else t("Make it a warm-up set")) },
+                        onClick = { menu = false; f(!set.warmUp) },
+                    )
+                }
+                onRemove?.let { f ->
+                    DropdownMenuItem(text = { Text(t("Remove set")) }, onClick = { menu = false; f() })
+                }
+            }
+        }
         NumberField(
             value = formatWeight(set.weight),
             onValueChange = { onChange(set.copy(weight = parseWeight(it))) },
@@ -103,8 +142,8 @@ internal fun SetRow(set: WorkoutSet, person: String, accent: Color, hold: Boolea
         NumberField(
             value = set.reps?.toString().orEmpty(),
             onValueChange = { onChange(set.copy(reps = it.toIntOrNull())) },
-            placeholder = if (hold) t("secs") else t("reps"),
-            label = if (hold) t("{0}, seconds held", who) else t("{0}, reps", who),
+            placeholder = unit,
+            label = if (hold) t("{0}, seconds held", who) else "$who, $unit",
             decimal = false,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1f),
@@ -208,3 +247,16 @@ internal fun NumberField(
         },
     )
 }
+
+/** Width of the set number ("1", "W") at the start of each set row, and the gap over it in the header. */
+internal val SET_LABEL_WIDTH = 22.dp
+
+/** What the second box counts: seconds for a hold, lengths for a carry, else reps. */
+internal fun repsWord(hold: Boolean, name: String = ""): String = when {
+    hold -> t("secs")
+    isCarry(name) -> t("lengths")
+    else -> t("reps")
+}
+
+/** A loaded carry (suitcase carry, farmer's walk): logged as lengths walked, not reps. */
+internal fun isCarry(name: String): Boolean = name.lowercase().let { "carry" in it || "farmer" in it }
