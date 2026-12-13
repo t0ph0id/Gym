@@ -121,4 +121,54 @@ class WarmUpCircuitTest {
         assertNull(nextInCircuit(0..1, 1, list, all, me))
         assertFalse(circuitProgress(list.take(2), oneRound, me).finished)
     }
+
+    @Test
+    fun fixingAFinishedWorkoutStillLeavesWarmUpsOut() {
+        // Adding the warm-ups afterwards (as for a workout already finished) changes no numbers.
+        val workout = Workout(id = "w", exercises = listOf(deadlift), startedAt = 1, finishedAt = 10)
+        val memory = WeightMemory(emptyMap(), "home")
+        val before = memory.finish(workout, sets.filter { !it.warmUp }, now = 10).progress
+        val r = memory.refinish(workout, sets, before)
+        assertEquals(before, r.upserts)
+        assertTrue(r.deleteIds.isEmpty())
+        assertEquals(listOf(70.0, 80.0), r.memory.getValue(me).last.values.first().sets.map { it.weight })
+    }
+
+    @Test
+    fun aPartnerOnAWarmUpIsShownAsWarmingUp() {
+        val workout = Workout(exercises = listOf(deadlift))
+        val now = 10_000_000L
+        val timed = sets.map { it.copy(done = false, updatedBy = me, updatedAt = 0) }
+        // Typing in the second warm-up: "warm-up" (0), not a set number.
+        val onWarmUp = timed.map { if (it.id == "w2") it.copy(updatedAt = now - 1000) else it }
+        assertEquals(0, positionOf(me, workout, onWarmUp, now)!!.setNumber)
+        // Ticked the last warm-up: on to working set 1.
+        val warmedUp = timed.map { if (it.id == "w2") it.copy(done = true, updatedAt = now - 1000) else it }
+        assertEquals(1, positionOf(me, workout, warmedUp, now)!!.setNumber)
+    }
+
+    @Test
+    fun warmUpsDontNameTheWorkout() {
+        val curl = WorkoutExercise(id = "curl", name = "Biceps curl")
+        val workout = Workout(exercises = listOf(deadlift, curl))
+        val curls = (0 until 2).map { WorkoutSet(id = "c$it", exerciseId = "curl", uid = me, order = it, done = true) }
+        val warmUpsOnly = sets.filter { it.warmUp } + curls
+        assertEquals(autoWorkoutName(workout, curls), autoWorkoutName(workout, warmUpsOnly))
+    }
+
+    @Test
+    fun switchingASetBetweenWarmUpAndWorking() {
+        // A working set made a warm-up goes after the warm-ups; a warm-up made working goes last.
+        val others = sets.filter { it.id != "s1" }
+        assertEquals(WARM_UP_ORDER + 2, orderFor(true, others))
+        val withoutW1 = sets.filter { it.id != "w1" }
+        assertEquals(2, orderFor(false, withoutW1))
+        val moved = sets.map { if (it.id == "w1") it.copy(warmUp = false, order = 2) else it }
+        assertEquals(3, setNumber(moved.first { it.id == "w1" }, moved))
+    }
+
+    @Test
+    fun aCircuitIdIsSavedWhenAddingExercisesMidWorkout() {
+        assertEquals("c1", WorkoutExercise(id = "x", circuitId = "c1").toFirestoreMap()["circuitId"])
+    }
 }
