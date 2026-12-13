@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.WorkoutSet
 import com.gym.app.formatWeight
+import com.gym.app.isCarry
 import com.gym.app.parseWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -251,12 +252,9 @@ internal fun NumberField(
 /** Width of the set number ("1", "W") at the start of each set row, and the gap over it in the header. */
 internal val SET_LABEL_WIDTH = 22.dp
 
-/** What the second box counts: seconds for a hold, lengths for a carry, else reps. */
+/** What the second box counts: seconds for a hold, metres for a carry, else reps. */
 internal fun repsWord(hold: Boolean, name: String = ""): String = when {
     hold -> t("secs")
-    isCarry(name) -> t("lengths")
+    isCarry(name) -> t("metres")
     else -> t("reps")
 }
-
-/** A loaded carry (suitcase carry, farmer's walk): logged as lengths walked, not reps. */
-internal fun isCarry(name: String): Boolean = name.lowercase().let { "carry" in it || "farmer" in it }

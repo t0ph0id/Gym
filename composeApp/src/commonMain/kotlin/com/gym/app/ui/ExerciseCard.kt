@@ -62,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import com.gym.app.GymViewModel
 import com.gym.app.state.carryWeight
 import com.gym.app.setLabel
+import com.gym.app.isCarry
 import com.gym.app.WeightMemory
 import com.gym.app.Workout
 import com.gym.app.WorkoutExercise
@@ -490,14 +491,14 @@ internal fun FinishedExerciseCard(
                             if (warmUps.isNotEmpty()) {
                                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                                     append(t("warm-up") + " ")
-                                    append(warmUps.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") })
+                                    append(warmUps.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold, isCarry(exercise.name)).replace(" ", "\u00A0") })
                                     if (done.isNotEmpty()) append(", ")
                                 }
                             }
                             if (done.isNotEmpty() || warmUps.isEmpty()) append(
                                 if (done.isEmpty()) t("no sets")
                                 // No-break spaces keep "40 × 12" together when the line wraps.
-                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold).replace(" ", "\u00A0") },
+                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold, isCarry(exercise.name)).replace(" ", "\u00A0") },
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,

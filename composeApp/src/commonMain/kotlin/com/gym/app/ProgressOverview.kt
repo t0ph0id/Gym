@@ -9,16 +9,21 @@ import kotlinx.datetime.TimeZone
  */
 
 /** "20 × 12"; holds as "5 kg · 20 s" (or "20 s" without weight). */
-fun setLabel(weight: Double?, reps: Int?, hold: Boolean): String = when {
+fun setLabel(weight: Double?, reps: Int?, hold: Boolean, carry: Boolean = false): String = when {
     hold && weight != null && weight > 0 -> "${formatWeight(weight)} kg · ${reps ?: 0} s"
     hold -> "${reps ?: 0} s"
+    carry && weight != null && weight > 0 -> "${formatWeight(weight)} kg × ${reps ?: 0} m"
+    carry -> "${reps ?: 0} m"
     weight != null && weight > 0 && reps != null -> "${formatWeight(weight)} × $reps"
     weight != null && weight > 0 -> "${formatWeight(weight)} kg"
     else -> "${reps ?: 0} reps"
 }
 
+/** A loaded carry (suitcase carry, farmer's walk): logged as metres walked, not reps. */
+fun isCarry(name: String): Boolean = name.lowercase().let { "carry" in it || "farmer" in it }
+
 /** This session's top set, worded as in [setLabel]. */
-val ProgressPoint.topText: String get() = setLabel(topWeight, topReps, hold)
+val ProgressPoint.topText: String get() = setLabel(topWeight, topReps, hold, isCarry(exercise))
 
 /** [NewSetup]: done before, but not on this gym/machine/grip, so there's nothing like-for-like to compare. */
 enum class TrendKind { New, NewSetup, Up, Same, Down }

@@ -272,6 +272,12 @@ def also_works(exercise, target, own):
     return []
 
 
+def is_carry(name):
+    """Mirrors the app's isCarry: a loaded carry (suitcase carry, farmer's walk) logs metres walked, not reps."""
+    n = (name or "").lower()
+    return "carry" in n or "farmer" in n
+
+
 def day(ms):
     return datetime.fromtimestamp(ms / 1000, TZ).strftime("%Y-%m-%d") if ms else None
 
@@ -423,6 +429,8 @@ def t_get_workout(args):
             item["one_side"] = True
         if e.get("hold"):
             item["hold_seconds"] = True  # a timed hold: the reps are seconds held
+        elif is_carry(e.get("name")):
+            item["carry_metres"] = True  # a carry: the reps are metres walked
         if e.get("grip"):
             item["grip"] = e["grip"]
         if e.get("gymId"):
@@ -472,6 +480,7 @@ def t_exercise_history(args):
                                                   "hold" if p.get("hold") else None] if x),
                 "top": (f"{p['topWeight']:g} kg for {p.get('topReps')} s" if p.get("hold") and p.get("topWeight")
                         else f"{p.get('topReps')} s" if p.get("hold")
+                        else f"{p['topWeight']:g} kg for {p.get('topReps')} m" if is_carry(p.get("exercise")) and p.get("topWeight") is not None
                         else f"{p['topWeight']:g}x{p.get('topReps')}" if p.get("topWeight") is not None else f"{p.get('topReps')} reps"),
                 **({"machine": m[1]} if m[1] else {}),
                 "sets": p.get("sets"),
@@ -568,7 +577,7 @@ TOOLS = [
      "cardio minutes, watch calories/heart rate and personal bests. No individual sets (see get_workout).",
      {"since": {"type": "string", "description": "YYYY-MM-DD"}, "until": {"type": "string", "description": "YYYY-MM-DD"},
       "person": PERSON, "limit": {"type": "integer", "description": "Default 30"}}, t_list_workouts),
-    ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds; sets marked warm-up are not working sets; exercises with the same circuit id were done as a circuit.",
+    ("get_workout", "One workout in full, with every set (weight x reps) per person. one_side: done one arm or leg at a time; hold_seconds: a timed hold, where the reps are seconds; carry_metres: a loaded carry, where the reps are metres walked; sets marked warm-up are not working sets; exercises with the same circuit id were done as a circuit.",
      {"id": {"type": "string", "description": "Workout id from list_workouts"}}, t_get_workout),
     ("exercise_history", "Progress of one exercise over time: top set, sets and volume per workout, per setup "
      "(gym, machine brand). machine: set when the setup is linked to the same machine at another gym, or is a "

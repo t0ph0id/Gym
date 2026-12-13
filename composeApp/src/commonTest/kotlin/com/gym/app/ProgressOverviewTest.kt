@@ -25,6 +25,10 @@ class ProgressOverviewTest {
         assertEquals("5 kg · 20 s", setLabel(5.0, 20, true))
         assertEquals("20 s", setLabel(0.0, 20, true))
         assertEquals("20 s", setLabel(null, 20, true))
+        // Carries are metres walked.
+        assertEquals("20 kg × 10 m", setLabel(20.0, 10, false, carry = true))
+        assertEquals("30 m", setLabel(null, 30, false, carry = true))
+        assertTrue(isCarry("Suitcase carry") && isCarry("Farmer's walk") && !isCarry("Deadlift"))
         assertEquals("12 reps", setLabel(null, 12, false))
     }
 
