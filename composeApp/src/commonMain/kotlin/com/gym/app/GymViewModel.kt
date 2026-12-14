@@ -475,11 +475,18 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         }
     }
 
-    fun addExercises(workout: Workout, names: List<String>) {
+    /**
+     * Adds exercises to a workout. [setups]: the past setup (grip, type, brand) to copy for each,
+     * by [exerciseKey], so it matches its history and fills last time's weights.
+     */
+    fun addExercises(workout: Workout, names: List<String>, setups: Map<String, PastSetup> = emptyMap()) {
         if (names.isEmpty()) return
         val pid = currentPid
+        val gymId = workout.gymId ?: homeGymId()
+        val brandsHere = gyms.byId(gymId)?.brands.orEmpty()
         val exercises = names.map {
-            WorkoutExercise(id = newId(), name = it.trim(), targetSets = defaultSets(), targetReps = defaultReps())
+            val plain = WorkoutExercise(id = newId(), name = it.trim(), targetSets = defaultSets(), targetReps = defaultReps())
+            setups[exerciseKey(it)]?.let { s -> plain.withSetup(s, gymId, brandsHere) } ?: plain
         }
         val updated = workout.copy(exercises = workout.exercises + exercises)
         val members = members(workout)

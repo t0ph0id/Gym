@@ -53,6 +53,11 @@ import com.gym.app.GRIP_SUGGESTIONS
 import com.gym.app.GymLocation
 import com.gym.app.GymViewModel
 import com.gym.app.WorkoutExercise
+import com.gym.app.gripKey
+import com.gym.app.isCarry
+import com.gym.app.setLabel
+import com.gym.app.setupParts
+import com.gym.app.pastSetups
 import androidx.compose.ui.semantics.contentDescription
 
 /* An exercise's setup line and dialog (type, brand, gym) and per-person machine notes. */
@@ -117,12 +122,29 @@ internal fun ExerciseSetupDialog(
     else memory.doneElsewhere(listOf(vm.uid) + vm.members().filter { it != vm.uid }, exercise.name, gymId, oneSide, grip.trim().ifEmpty { null }, hold)
     val linkedNow = elsewhere.keys.firstOrNull { it in sameMachine(key, links) || gymLevel(it) in sameMachine(key, links) }
     var sameAs by remember(key) { mutableStateOf(linkedNow) }
+    // How it's been done before (by either of you), to copy in one tap.
+    val points by vm.progress.collectAsState()
+    val past = remember(points, gymId) { pastSetups(points, exercise.name, gymId, vm.uid) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(exercise.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t("Grip or handle"), style = MaterialTheme.typography.labelLarge)
+                if (past.isNotEmpty()) {
+                    Text(t("Done before with"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        past.forEach { s ->
+                            val usable = s.brand?.let { b -> brandOptions.firstOrNull { it.equals(b, ignoreCase = true) } }
+                            val current = gripKey(grip) == gripKey(s.grip) && oneSide == s.oneSide && hold == s.hold && brand == usable
+                            val top = if (s.topWeight != null || s.topReps != null) setLabel(s.topWeight, s.topReps, s.hold, isCarry(exercise.name)) else null
+                            val where = if (s.gymId == gymId) null else vm.gymName(s.gymId)
+                            FilterChip(current, onClick = {
+                                grip = s.grip.orEmpty(); oneSide = s.oneSide; hold = s.hold; brand = usable
+                            }, label = { Text((setupParts(s).ifEmpty { listOf(t("No setup")) } + listOfNotNull(where, top)).joinToString(" · ")) })
+                        }
+                    }
+                }
+                Text(t("Grip or handle"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = if (past.isNotEmpty()) 8.dp else 0.dp))
                 GripChooser(grip) { grip = it }
                 Text(t("Type"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

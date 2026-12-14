@@ -66,7 +66,15 @@ import com.gym.app.Equipment
 import com.gym.app.GymViewModel
 import com.gym.app.LocalAppPlatform
 import com.gym.app.Muscle
+import com.gym.app.Target
+import com.gym.app.inPart
+import com.gym.app.t
 import com.gym.app.exerciseKey
+import com.gym.app.PastSetup
+import com.gym.app.isCarry
+import com.gym.app.setLabel
+import com.gym.app.setupParts
+import androidx.compose.runtime.mutableStateMapOf
 import com.gym.app.toCatalog
 import kotlinx.coroutines.launch
 
@@ -86,6 +94,8 @@ fun ExercisePicker(
     /** For a Warm-up or Mobility section: the warm-up & mobility catalogue, grouped by kind. */
     mobility: Boolean = false,
     title: String = if (single) "Swap exercise" else "Add exercises",
+    /** Adding to a workout: offer each exercise's past setups to copy (see [PickerSetups]). */
+    setups: PickerSetups? = null,
 ) {
     val custom by vm.ownExercises.list.collectAsState()
     val workouts by vm.workouts.collectAsState()
@@ -106,16 +116,28 @@ fun ExercisePicker(
 
     var query by remember { mutableStateOf("") }
     var muscle by remember { mutableStateOf<Muscle?>(null) }
+    var part by remember { mutableStateOf<Target?>(null) } // Lats, Quads, …: only within the chosen muscle
     var equipment by remember { mutableStateOf<Equipment?>(null) }
     var kind by remember { mutableStateOf<WarmUpKind?>(null) }
     var creating by remember { mutableStateOf<String?>(null) }
     var showing by remember { mutableStateOf<CatalogExercise?>(null) }
     val selected = remember { mutableStateListOf<String>() } // names, in the order picked
+    // The past setup to copy for each picked exercise, by key; null = none (a fresh setup).
+    val chosen = remember { mutableStateMapOf<String, PastSetup?>() }
 
     fun toggle(name: String) {
         if (single) { onAdd(listOf(name)); return }
         val existing = selected.firstOrNull { exerciseKey(it) == exerciseKey(name) }
-        if (existing != null) selected.remove(existing) else selected.add(name)
+        if (existing != null) selected.remove(existing) else {
+            selected.add(name)
+            if (setups != null) chosen[exerciseKey(name)] = setups.default(name)
+        }
+    }
+
+    fun add() {
+        if (setups == null) { onAdd(selected.toList()); return }
+        val picked = selected.mapNotNull { n -> chosen[exerciseKey(n)]?.let { exerciseKey(n) to it } }.toMap()
+        setups.onAdd(selected.toList(), picked)
     }
 
     fun isSelected(name: String) = selected.any { exerciseKey(it) == exerciseKey(name) }
@@ -128,7 +150,7 @@ fun ExercisePicker(
                     navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") } },
                     actions = {
                         if (!single) Button(
-                            onClick = { onAdd(selected.toList()) },
+                            onClick = ::add,
                             enabled = selected.isNotEmpty(),
                             modifier = Modifier.padding(end = 8.dp),
                         ) { Text(if (selected.isEmpty()) "Add" else "Add ${selected.size}") }
@@ -155,7 +177,18 @@ fun ExercisePicker(
                 ) {
                     item { FilterChip(muscle == null, onClick = { muscle = null }, label = { Text("All muscles") }) }
                     items(Muscle.entries.filter { m -> m != Muscle.Other || all.any { it.muscle == m } }) { m ->
-                        FilterChip(muscle == m, onClick = { muscle = if (muscle == m) null else m }, label = { Text(m.label) })
+                        FilterChip(muscle == m, onClick = { muscle = if (muscle == m) null else m; part = null }, label = { Text(m.label) })
+                    }
+                }
+                // Back, legs, glutes and shoulders split into parts, as in Muscle balance.
+                val parts = muscle?.let { Target.of(it) }.orEmpty()
+                if (!mobility && parts.size > 1) LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { FilterChip(part == null, onClick = { part = null }, label = { Text(t("All parts")) }) }
+                    items(parts) { p ->
+                        FilterChip(part == p, onClick = { part = if (part == p) null else p }, label = { Text(t(p.label)) })
                     }
                 }
                 if (mobility) LazyRow(
@@ -179,6 +212,7 @@ fun ExercisePicker(
                 val q = query.trim()
                 val filtered = all.filter {
                     (muscle == null || it.muscle == muscle) &&
+                        inPart(it, part) &&
                         (equipment == null || it.equipment == equipment) &&
                         (kind == null || it.kind == kind) &&
                         (q.isEmpty() || it.name.contains(q, ignoreCase = true))
@@ -186,13 +220,22 @@ fun ExercisePicker(
                 val browsing = q.isEmpty() && muscle == null
 
                 @Composable
-                fun Row(ex: CatalogExercise) = ExerciseRow(
-                    ex,
-                    added = exerciseKey(ex.name) in alreadyAdded,
-                    selected = isSelected(ex.name),
-                    onToggle = { toggle(ex.name) },
-                    onShowDetails = { showing = ex },
-                )
+                fun Row(ex: CatalogExercise) = Column {
+                    ExerciseRow(
+                        ex,
+                        added = exerciseKey(ex.name) in alreadyAdded,
+                        selected = isSelected(ex.name),
+                        onToggle = { toggle(ex.name) },
+                        onShowDetails = { showing = ex },
+                    )
+                    // Picked and done before: which setup to copy, so its history carries on.
+                    if (setups != null && isSelected(ex.name)) {
+                        val past = setups.of(ex.name)
+                        if (past.isNotEmpty()) SetupChoices(ex.name, past, chosen[exerciseKey(ex.name)], setups.gymName) {
+                            chosen[exerciseKey(ex.name)] = it
+                        }
+                    }
+                }
 
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (q.isNotEmpty() && exerciseKey(q) !in byKey) {
@@ -256,6 +299,34 @@ fun ExercisePicker(
                 query = ""
             },
         )
+    }
+}
+
+/**
+ * What the picker needs to offer past setups: [of] lists an exercise's setups, [default] picks the
+ * one to copy without asking, [gymName] names another gym (null for this one), and [onAdd] gets
+ * the picked names with the setup chosen for each (by exercise key).
+ */
+class PickerSetups(
+    val of: (String) -> List<PastSetup>,
+    val default: (String) -> PastSetup?,
+    val gymName: (String) -> String?,
+    val onAdd: (names: List<String>, setups: Map<String, PastSetup>) -> Unit,
+)
+
+/** "Done before with": a chip per past setup; tap one to copy it, tap it again for a fresh setup. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SetupChoices(name: String, past: List<PastSetup>, chosen: PastSetup?, gymName: (String) -> String?, onChoose: (PastSetup?) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Text(t("Done before with"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            past.forEach { s ->
+                val top = if (s.topWeight != null || s.topReps != null) setLabel(s.topWeight, s.topReps, s.hold, isCarry(name)) else null
+                val label = (setupParts(s).ifEmpty { listOf(t("No setup")) } + listOfNotNull(gymName(s.gymId), top)).joinToString(" · ")
+                FilterChip(chosen == s, onClick = { onChoose(if (chosen == s) null else s) }, label = { Text(label) })
+            }
+        }
     }
 }
 

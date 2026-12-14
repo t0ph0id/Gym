@@ -92,6 +92,8 @@ import com.gym.app.WorkoutSet
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.flow.first
 import com.gym.app.exerciseKey
+import com.gym.app.defaultSetup
+import com.gym.app.pastSetups
 import com.gym.app.formatDateTime
 import com.gym.app.CardioExtra
 import com.gym.app.matchCardio
@@ -508,6 +510,9 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
         )
     }
     if (addingExercise && workout != null) {
+        // How each exercise was done before, so it's added with the same setup and its history.
+        val points by vm.progress.collectAsState()
+        val gymId = workout.gymId ?: vm.homeGymId()
         ExercisePicker(
             vm = vm,
             alreadyAdded = workout.exercises.map { exerciseKey(it.name) }.toSet(),
@@ -516,6 +521,15 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 addingExercise = false
                 vm.addExercises(workout, names)
             },
+            setups = PickerSetups(
+                of = { pastSetups(points, it, gymId, vm.uid) },
+                default = { defaultSetup(pastSetups(points, it, gymId, vm.uid), gymId, anyGym = vm.isFreeWeight(it)) },
+                gymName = { g -> if (g == gymId) null else vm.gymName(g) },
+                onAdd = { names, chosen ->
+                    addingExercise = false
+                    vm.addExercises(workout, names, chosen)
+                },
+            ),
         )
     }
 }
