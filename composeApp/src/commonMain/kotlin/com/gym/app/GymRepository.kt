@@ -358,6 +358,17 @@ class GymRepository {
     suspend fun saveSet(pid: String, wid: String, set: WorkoutSet) =
         setsRef(pid, wid).document(set.id).set(set)
 
+    /**
+     * Several sets in one batch. One after another wouldn't do: each write waits for the server, so
+     * with no signal the first lands locally and the rest are never written.
+     */
+    suspend fun saveSets(pid: String, wid: String, sets: List<WorkoutSet>) {
+        if (sets.isEmpty()) return
+        val batch = db.batch()
+        for (s in sets) batch.set(setsRef(pid, wid).document(s.id), s)
+        batch.commit()
+    }
+
     /** Changes only these fields of a set, so the other phone's edit to another field isn't lost. */
     suspend fun updateSetFields(pid: String, wid: String, setId: String, fields: FieldsAndValuesUpdateDSL.() -> Unit) =
         setsRef(pid, wid).document(setId).updateFields(fields)

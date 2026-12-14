@@ -101,6 +101,8 @@ fun emomSets(
     uid: String,
     now: Long,
     newId: () -> String,
+    /** Who's making the change (the phone running the timer), when it's someone else's sets. */
+    updatedBy: String = uid,
     rememberedWeight: () -> Double?,
 ): EmomSets {
     val changed = if (reps == null) emptyList() else mine.filter { !it.done && it.reps != reps }.map { it to it.copy(reps = reps) }
@@ -113,9 +115,31 @@ fun emomSets(
             order = (last?.order ?: -1) + 1 + i,
             weight = last?.weight ?: rememberedWeight(),
             reps = reps ?: last?.reps ?: exercise.targetReps,
-            updatedBy = uid,
+            updatedBy = updatedBy,
             updatedAt = now,
         )
     }
     return EmomSets(changed, added)
+}
+
+/**
+ * [emomSets] for everyone in the workout ([members]): the timer runs on one phone, so each
+ * person's own working sets of [exercise] are topped up to [count] rounds (and given [reps]).
+ */
+fun emomSetsForAll(
+    sets: List<WorkoutSet>,
+    members: List<String>,
+    count: Int,
+    reps: Int?,
+    exercise: WorkoutExercise,
+    updatedBy: String,
+    now: Long,
+    newId: () -> String,
+    rememberedWeight: (member: String) -> Double?,
+): EmomSets {
+    val each = members.map { member ->
+        val theirs = sets.filter { it.uid == member && it.exerciseId == exercise.id && !it.warmUp }
+        emomSets(theirs, count, reps, exercise, member, now, newId, updatedBy) { rememberedWeight(member) }
+    }
+    return EmomSets(each.flatMap { it.changed }, each.flatMap { it.added })
 }

@@ -232,9 +232,10 @@ internal fun ExerciseCard(
                     },
                 )
             }
-            // EMOM rounds default to your sets (at least the target), so 10 rounds means 10 sets to tick.
+            // EMOM rounds default to the most sets anyone has (at least the target), so 10 rounds means 10 sets to tick.
             val mySets = sets.filter { it.uid == vm.uid && !it.warmUp }
-            val emomRounds = maxOf(mySets.size, exercise.targetSets)
+            // The timer runs on one phone and sets everyone's rounds: as many as whoever has most.
+            val emomRounds = maxOf(sets.filter { !it.warmUp }.groupBy { it.uid }.values.maxOfOrNull { it.size } ?: 0, exercise.targetSets)
             val emomReps = mySets.filter { !it.done }.maxByOrNull { it.order }?.reps ?: exercise.targetReps
             if (active && exercise.emomSeconds != null) {
                 EmomStartRow(
@@ -242,7 +243,7 @@ internal fun ExerciseCard(
                     rounds = emomRounds,
                     reps = emomReps,
                     running = emomRunning?.takeIf { it.exerciseId == exercise.id },
-                    onStart = { vm.startEmom(workout, exercise, emomRounds, emomReps, exercise.emomSeconds, mySets) },
+                    onStart = { vm.startEmom(workout, exercise, emomRounds, emomReps, exercise.emomSeconds, sets) },
                     onSetUp = { settingEmom = true },
                 )
             }
@@ -253,8 +254,8 @@ internal fun ExerciseCard(
                     reps = emomReps,
                     onDismiss = { settingEmom = false },
                     onOff = if (exercise.emomSeconds != null) ({ settingEmom = false; vm.setEmom(workout, exercise.id, null) }) else null,
-                    onSave = { r, n, s -> settingEmom = false; vm.saveEmom(workout, exercise, r, n, s, mySets) },
-                    onStart = { r, n, s -> settingEmom = false; vm.startEmom(workout, exercise, r, n, s, mySets) },
+                    onSave = { r, n, s -> settingEmom = false; vm.saveEmom(workout, exercise, r, n, s, sets) },
+                    onStart = { r, n, s -> settingEmom = false; vm.startEmom(workout, exercise, r, n, s, sets) },
                 )
             }
             if (addingGrip) {

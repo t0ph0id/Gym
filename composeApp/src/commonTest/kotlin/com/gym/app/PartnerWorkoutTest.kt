@@ -79,3 +79,37 @@ class PartnerWorkoutTest {
         assertTrue(chris !in result.prs, "the same weight isn't a best")
     }
 }
+
+class PartnerEmomTest {
+    private val dl = WorkoutExercise(id = "dl", name = "Deadlift", targetSets = 2, targetReps = 2, emomSeconds = 60)
+    private fun set(uid: String, order: Int, weight: Double, done: Boolean = false, warmUp: Boolean = false) =
+        WorkoutSet(id = "$uid-$order-$warmUp", exerciseId = "dl", uid = uid, order = order, weight = weight, reps = 2, done = done, warmUp = warmUp)
+
+    @Test
+    fun oneTimerSetsBothPeoplesRounds() {
+        var n = 0
+        val sets = listOf(
+            set("chris", 0, 80.0, done = true), set("chris", 1, 80.0),
+            set("tester", 0, 40.0), set("tester", WARM_UP_ORDER, 20.0, warmUp = true),
+        )
+        val plan = com.gym.app.state.emomSetsForAll(sets, listOf("chris", "tester"), count = 4, reps = 3, exercise = dl,
+            updatedBy = "chris", now = 1, newId = { "n${n++}" }) { if (it == "tester") 35.0 else 70.0 }
+        // Each up to 4 working sets (warm-ups don't count), like their own last set.
+        assertEquals(2, plan.added.count { it.uid == "chris" })
+        assertEquals(3, plan.added.count { it.uid == "tester" })
+        assertEquals(setOf(80.0), plan.added.filter { it.uid == "chris" }.map { it.weight }.toSet())
+        assertEquals(setOf(40.0), plan.added.filter { it.uid == "tester" }.map { it.weight }.toSet())
+        assertTrue(plan.added.all { it.reps == 3 && it.updatedBy == "chris" })
+        // New reps for unticked working sets only: never a ticked set or a warm-up.
+        assertEquals(setOf("chris-1-false", "tester-0-false"), plan.changed.map { it.first.id }.toSet())
+    }
+
+    @Test
+    fun someoneWithNoSetsYetStartsFromTheirRememberedWeight() {
+        var n = 0
+        val plan = com.gym.app.state.emomSetsForAll(emptyList(), listOf("chris", "tester"), count = 2, reps = null, exercise = dl,
+            updatedBy = "chris", now = 1, newId = { "n${n++}" }) { if (it == "tester") 35.0 else 70.0 }
+        assertEquals(listOf(35.0, 35.0), plan.added.filter { it.uid == "tester" }.map { it.weight })
+        assertEquals(listOf(70.0, 70.0), plan.added.filter { it.uid == "chris" }.map { it.weight })
+    }
+}
