@@ -395,14 +395,15 @@ class GymRepository {
      */
     private fun mergeLastWeights(batch: WriteBatch, pid: String, uid: String, changes: LastWeights) {
         val ref = lastWeightsRef(pid).document(uid)
-        if (changes.weights.isNotEmpty()) batch.set(ref, WeightsPart(changes.weights), merge = true)
-        if (changes.last.isNotEmpty()) batch.set(ref, LastPart(changes.last), merge = true)
-        if (changes.best.isNotEmpty()) batch.set(ref, BestPart(changes.best), merge = true)
+        val merge = changes.toMerge()
+        merge.weights?.let { batch.set(ref, it, merge = true) }
+        merge.last?.let { batch.set(ref, it, merge = true) }
+        merge.best?.let { batch.set(ref, it, merge = true) }
     }
 
     /** Adds entries to people's remembered weights, keeping everything already there. */
     suspend fun addToLastWeights(pid: String, additions: Map<String, LastWeights>) {
-        if (additions.values.all { it.weights.isEmpty() && it.last.isEmpty() && it.best.isEmpty() }) return
+        if (additions.values.all { it.toMerge().isEmpty }) return
         val batch = db.batch()
         for ((uid, add) in additions) mergeLastWeights(batch, pid, uid, add)
         batch.commit()

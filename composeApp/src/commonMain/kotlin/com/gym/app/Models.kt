@@ -304,6 +304,17 @@ data class LastPart(val last: Map<String, Performance>)
 @Serializable
 data class BestPart(val best: Map<String, Double>)
 
+/** What saving [LastWeights] changes merges in: each part only when it has entries, else null. */
+data class LastWeightsMerge(val weights: WeightsPart?, val last: LastPart?, val best: BestPart?) {
+    val isEmpty: Boolean get() = weights == null && last == null && best == null
+}
+
+fun LastWeights.toMerge() = LastWeightsMerge(
+    weights = WeightsPart(weights).takeIf { weights.isNotEmpty() },
+    last = LastPart(last).takeIf { last.isNotEmpty() },
+    best = BestPart(best).takeIf { best.isNotEmpty() },
+)
+
 fun LastWeights.changesSince(before: LastWeights?): LastWeights = LastWeights(
     weights = weights.filter { (k, v) -> before?.weights?.get(k) != v },
     last = last.filter { (k, v) -> before?.last?.get(k) != v },
