@@ -347,3 +347,21 @@ fun nextWeight(kg: Double): Double = kg + when {
     kg < 50 -> 2.5
     else -> 5.0
 }
+
+/**
+ * What [uid]'s remembered weights and bests are missing: a pre-fill weight for every setup with a
+ * "Last time" (its last set with a weight, as finishing stores it), and each setup's best from the
+ * progress records where the stored one is missing or lower. Repairs the record after a save that
+ * wiped them; empty when nothing is missing.
+ */
+fun missingMemory(stored: LastWeights, points: List<ProgressPoint>, uid: String): LastWeights {
+    val weights = stored.last.filterKeys { it !in stored.weights }
+        .mapNotNull { (key, perf) -> perf.sets.lastOrNull { it.weight != null }?.weight?.let { key to it } }
+        .toMap()
+    val tops = points.filter { it.uid == uid && it.setupKey.isNotEmpty() }
+        .mapNotNull { p -> p.bestOrNull()?.let { p.setupKey to it } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, values) -> values.max() }
+    val best = tops.filter { (key, top) -> stored.best[key].let { it == null || it < top } }
+    return LastWeights(weights = weights, best = best)
+}

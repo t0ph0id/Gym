@@ -291,6 +291,19 @@ data class LastWeights(
  * Only the entries of this [LastWeights] that are new or different from [before], to save with a
  * merge: a finish then can't wipe entries this phone hadn't loaded yet (or that changed elsewhere).
  */
+/*
+ * One part of [LastWeights], merged into the stored record on its own when it has entries. A merge
+ * never sends an empty map: Firestore would replace the stored map with it (see finishWorkout).
+ */
+@Serializable
+data class WeightsPart(val weights: Map<String, Double>)
+
+@Serializable
+data class LastPart(val last: Map<String, Performance>)
+
+@Serializable
+data class BestPart(val best: Map<String, Double>)
+
 fun LastWeights.changesSince(before: LastWeights?): LastWeights = LastWeights(
     weights = weights.filter { (k, v) -> before?.weights?.get(k) != v },
     last = last.filter { (k, v) -> before?.last?.get(k) != v },

@@ -383,10 +383,28 @@ class GymRepository {
             "name" to workout.name
             "prs".to(MapSerializer(String.serializer(), ListSerializer(String.serializer())), workout.prs)
         }
-        for ((uid, changes) in changesByUid) {
-            batch.set(lastWeightsRef(pid).document(uid), changes, merge = true)
-        }
+        for ((uid, changes) in changesByUid) mergeLastWeights(batch, pid, uid, changes)
         for (p in progress) batch.set(progressRef(pid).document(p.id), p)
+        batch.commit()
+    }
+
+    /**
+     * Merges [changes] into [uid]'s remembered weights: each part on its own and only when it has
+     * entries, since merging an empty map replaces the stored map with an empty one (that wiped
+     * remembered weights and bests in Dec 2026).
+     */
+    private fun mergeLastWeights(batch: WriteBatch, pid: String, uid: String, changes: LastWeights) {
+        val ref = lastWeightsRef(pid).document(uid)
+        if (changes.weights.isNotEmpty()) batch.set(ref, WeightsPart(changes.weights), merge = true)
+        if (changes.last.isNotEmpty()) batch.set(ref, LastPart(changes.last), merge = true)
+        if (changes.best.isNotEmpty()) batch.set(ref, BestPart(changes.best), merge = true)
+    }
+
+    /** Adds entries to people's remembered weights, keeping everything already there. */
+    suspend fun addToLastWeights(pid: String, additions: Map<String, LastWeights>) {
+        if (additions.values.all { it.weights.isEmpty() && it.last.isEmpty() && it.best.isEmpty() }) return
+        val batch = db.batch()
+        for ((uid, add) in additions) mergeLastWeights(batch, pid, uid, add)
         batch.commit()
     }
 

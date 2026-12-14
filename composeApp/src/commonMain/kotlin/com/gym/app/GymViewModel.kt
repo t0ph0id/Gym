@@ -1,5 +1,6 @@
 package com.gym.app
 
+import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -101,6 +102,22 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     private val ctx = VmContext(viewModelScope, repo, message, pid) { currentPid }
 
     val partnership: StateFlow<Partnership?> = ctx.perPair(null) { repo.partnership(it) }
+
+    init {
+        // Once per pair per launch: fill in remembered weights and bests a faulty save wiped.
+        viewModelScope.launch { pid.filterNotNull().collect { repairMemory(it) } }
+    }
+
+    private suspend fun repairMemory(pid: String) {
+        runCatching {
+            val stored = repo.getLastWeights(pid)
+            if (stored.isEmpty()) return
+            val points = repo.getProgress(pid)
+            val missing = stored.mapValues { (member, lw) -> missingMemory(lw, points, member) }
+                .filterValues { it.weights.isNotEmpty() || it.best.isNotEmpty() }
+            repo.addToLastWeights(pid, missing)
+        }
+    }
 
     val plans: StateFlow<List<Plan>> = ctx.perPair(emptyList()) { repo.plans(it) }
 
