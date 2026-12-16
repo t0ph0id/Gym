@@ -32,6 +32,9 @@ class CatalogPartsTest {
         val own = CatalogExercise("Cable pullover", Muscle.Back, Equipment.Cable, custom = true)
         assertTrue(inPart(own, Target.Lats))
         assertTrue(inPart(own, null))
+        // A high row pulls down and back: lats, though its name says row.
+        assertTrue(inPart(CatalogExercise("High row machine", Muscle.Back, Equipment.Machine, custom = true), Target.Lats))
+        assertTrue(inPart(CatalogExercise("Kettlebell row", Muscle.Back, Equipment.Kettlebell), Target.UpperBack))
         assertTrue(!inPart(CatalogExercise("Leg curl machine", Muscle.Legs, Equipment.Machine), Target.Quads))
     }
 }

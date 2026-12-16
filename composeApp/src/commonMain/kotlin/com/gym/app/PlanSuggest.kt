@@ -198,7 +198,7 @@ fun targetOf(name: String, muscle: Muscle?): Target? {
             has("leg curl", "hamstring", "romanian", "stiff-leg", "stiff leg", "single-leg deadlift", "good morning") -> return Target.Hamstrings
             has("rear delt", "reverse pec", "reverse fly") -> return Target.RearDelts
             has("lateral raise", "side raise", "upright row") -> return Target.SideDelts
-            has("pulldown", "pull-down", "pull-up", "pullup", "chin-up", "chinup", "pullover") -> return Target.Lats
+            has("pulldown", "pull-down", "pull-up", "pullup", "chin-up", "chinup", "pullover", "high row") -> return Target.Lats
             has("back extension", "hyperextension", "rack pull") -> return Target.LowerBack
             muscle == Muscle.Back && has("deadlift") -> return Target.LowerBack
             has("row", "shrug", "face pull") -> return Target.UpperBack

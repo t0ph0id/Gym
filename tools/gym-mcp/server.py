@@ -216,7 +216,7 @@ def target_of(exercise, muscle):
             (("leg curl", "hamstring", "romanian", "stiff-leg", "stiff leg", "single-leg deadlift", "good morning"), "Hamstrings"),
             (("rear delt", "reverse pec", "reverse fly"), "Rear delts"),
             (("lateral raise", "side raise", "upright row"), "Side delts"),
-            (("pulldown", "pull-down", "pull-up", "pullup", "chin-up", "chinup"), "Lats"),
+            (("pulldown", "pull-down", "pull-up", "pullup", "chin-up", "chinup", "pullover", "high row"), "Lats"),
             (("back extension", "hyperextension", "rack pull"), "Lower back"),
         ):
             if has(*words):
