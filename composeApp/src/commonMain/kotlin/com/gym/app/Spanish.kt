@@ -348,6 +348,7 @@ internal val SPANISH: Map<String, String> = mapOf(
 
     // Warm-up sets and circuits
     "metres" to "metros",
+    "Swap exercise" to "Cambiar ejercicio",
     "{0}, warm-up set" to "{0}, serie de calentamiento",
     "{0}: options" to "{0}: opciones",
     "Make it a working set" to "Hacerla serie efectiva",

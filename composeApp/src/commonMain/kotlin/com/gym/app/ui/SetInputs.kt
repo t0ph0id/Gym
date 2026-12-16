@@ -71,7 +71,7 @@ internal fun PersonLabel(name: String, accent: Color) {
 internal fun SetHeader(hold: Boolean = false, unit: String = repsWord(hold)) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.width(SET_LABEL_WIDTH))
-        listOf("kg" to 1.25f, unit to 1f).forEach { (label, weight) ->
+        listOf("kg" to 1.25f, shortUnit(unit) to 1f).forEach { (label, weight) ->
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
@@ -143,7 +143,7 @@ internal fun SetRow(
         NumberField(
             value = set.reps?.toString().orEmpty(),
             onValueChange = { onChange(set.copy(reps = it.toIntOrNull())) },
-            placeholder = unit,
+            placeholder = shortUnit(unit),
             label = if (hold) t("{0}, seconds held", who) else "$who, $unit",
             decimal = false,
             highlight = if (set.done) accent else null,
@@ -251,6 +251,9 @@ internal fun NumberField(
 
 /** Width of the set number ("1", "W") at the start of each set row, and the gap over it in the header. */
 internal val SET_LABEL_WIDTH = 22.dp
+
+/** [unit] as it fits over a narrow box (two people side by side): "m" for metres. Read-aloud labels keep the word. */
+internal fun shortUnit(unit: String): String = if (unit == t("metres")) "m" else unit
 
 /** What the second box counts: seconds for a hold, metres for a carry, else reps. */
 internal fun repsWord(hold: Boolean, name: String = ""): String = when {

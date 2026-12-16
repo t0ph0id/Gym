@@ -773,6 +773,15 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     }
 
     /** Removes an exercise and all its sets (both people's) from the workout; Undo puts it back. */
+    /**
+     * Swaps an exercise logged under the wrong name for [name]: its sets, setup and circuit stay.
+     * In a finished workout, charts and bests move over when the workout is closed ([refreshFinished]).
+     */
+    fun swapExercise(workout: Workout, exerciseId: String, name: String) {
+        if (workout.exercises.none { it.id == exerciseId }) return
+        editExercises(workout.id) { list -> swapName(list, exerciseId, name) }
+    }
+
     fun removeExercise(workout: Workout, exerciseId: String, sets: List<WorkoutSet>) {
         val pid = currentPid
         val index = workout.exercises.indexOfFirst { it.id == exerciseId }

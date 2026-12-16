@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
@@ -63,6 +64,7 @@ import com.gym.app.GymViewModel
 import com.gym.app.state.carryWeight
 import com.gym.app.setLabel
 import com.gym.app.isCarry
+import com.gym.app.exerciseKey
 import com.gym.app.WeightMemory
 import com.gym.app.Workout
 import com.gym.app.WorkoutExercise
@@ -106,6 +108,7 @@ internal fun ExerciseCard(
     var editingSetup by remember { mutableStateOf(false) }
     var addingGrip by remember { mutableStateOf(false) }
     var settingEmom by remember { mutableStateOf(false) }
+    var swapping by remember { mutableStateOf(false) }
     val emomRunning by vm.emom.running.collectAsState()
     val gyms by vm.gyms.list.collectAsState()
 
@@ -191,6 +194,11 @@ internal fun ExerciseCard(
                             onClick = { cardMenu = false; settingEmom = true },
                         )
                         DropdownMenuItem(
+                            text = { Text(t("Swap exercise")) },
+                            leadingIcon = { Icon(Icons.Default.SwapHoriz, null) },
+                            onClick = { cardMenu = false; swapping = true },
+                        )
+                        DropdownMenuItem(
                             text = { Text(t("Add another grip")) },
                             leadingIcon = { Icon(Icons.Default.Add, null) },
                             onClick = { cardMenu = false; addingGrip = true },
@@ -256,6 +264,16 @@ internal fun ExerciseCard(
                     onOff = if (exercise.emomSeconds != null) ({ settingEmom = false; vm.setEmom(workout, exercise.id, null) }) else null,
                     onSave = { r, n, s -> settingEmom = false; vm.saveEmom(workout, exercise, r, n, s, sets) },
                     onStart = { r, n, s -> settingEmom = false; vm.startEmom(workout, exercise, r, n, s, sets) },
+                )
+            }
+            if (swapping) {
+                // Logged under the wrong exercise: same sets, new name.
+                ExercisePicker(
+                    vm = vm,
+                    alreadyAdded = workout.exercises.map { exerciseKey(it.name) }.toSet(),
+                    single = true,
+                    onDismiss = { swapping = false },
+                    onAdd = { names -> swapping = false; names.firstOrNull()?.let { vm.swapExercise(workout, exercise.id, it) } },
                 )
             }
             if (addingGrip) {

@@ -266,3 +266,7 @@ fun newWarmUpSet(
         updatedAt = now,
     )
 }
+
+/** [list] with exercise [exerciseId] renamed to [name]; its setup, sets and circuit stay as they were. */
+fun swapName(list: List<WorkoutExercise>, exerciseId: String, name: String): List<WorkoutExercise> =
+    list.map { if (it.id == exerciseId && name.isNotBlank()) it.copy(name = name.trim()) else it }
