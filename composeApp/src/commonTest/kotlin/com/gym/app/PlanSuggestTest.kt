@@ -149,6 +149,18 @@ class PlanSuggestTest {
     }
 
     @Test
+    fun coreSplitsIntoAbsAndObliques() {
+        for (e in listOf("Pallof press", "Russian twist", "Side plank", "Kettlebell windmill")) assertEquals(Target.Obliques, targetOf(e), e)
+        for (e in listOf("Crunch", "Cable crunch", "Plank", "Hanging leg raise", "Dead bug", "Ab wheel rollout")) assertEquals(Target.Abs, targetOf(e), e)
+        // Your own exercise filed under core goes by its name too.
+        assertEquals(Target.Obliques, targetOf("Suitcase carry", mapOf(exerciseKey("Suitcase carry") to Muscle.Core)))
+        // Only oblique work: abs are the core part that's behind.
+        val pts = listOf(point("chris", "Pallof press", 6, 10), point("chris", "Russian twist", 6, 12))
+        val core = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!.loads.first { it.muscle == Muscle.Core }
+        assertEquals(Target.Abs, core.lagging?.target)
+    }
+
+    @Test
     fun aMuscleRestsForFourDays() {
         // Chest and shoulders today-ish, then days off: still resting after 3 days, free after 5.
         val chest = { days: Int -> listOf(point("chris", "Chest press machine", 3, days, "w")) }
@@ -235,7 +247,7 @@ class PlanSuggestTest {
             "Lateral raise" to Target.SideDelts, "Upright row" to Target.SideDelts, "Cable lateral raise" to Target.SideDelts,
             "Reverse pec deck" to Target.RearDelts, "Rear delt fly" to Target.RearDelts,
             "Overhead press" to Target.FrontDelts, "Front raise" to Target.FrontDelts, "Shoulder press machine" to Target.FrontDelts,
-            "Bench press" to Target.Chest, "Cable crunch" to Target.Core, "Hammer curl" to Target.Biceps, "Skull crusher" to Target.Triceps,
+            "Bench press" to Target.Chest, "Cable crunch" to Target.Abs, "Hammer curl" to Target.Biceps, "Skull crusher" to Target.Triceps,
         )
         expected.forEach { (name, target) -> assertEquals(target, targetOf(name), name) }
         // Every strength exercise in the catalogue has one; cardio doesn't.

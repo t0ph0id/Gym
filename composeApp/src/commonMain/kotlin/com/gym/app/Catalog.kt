@@ -250,5 +250,5 @@ fun CustomExercise.toCatalog() = CatalogExercise(
     equipment = Equipment.entries.firstOrNull { it.name == equipment } ?: Equipment.Other,
     custom = true,
     customId = id,
-    alsoWorks = alsoWorks?.mapNotNull { n -> Target.entries.firstOrNull { it.name == n } },
+    alsoWorks = alsoWorks?.mapNotNull { n -> Target.entries.firstOrNull { it.name == (if (n == "Core") "Abs" else n) } },
 )

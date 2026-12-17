@@ -40,7 +40,8 @@ enum class Target(val label: String, val region: Muscle) {
     RearDelts("Rear delts", Muscle.Shoulders),
     Triceps("Triceps", Muscle.Triceps),
     Biceps("Biceps", Muscle.Biceps),
-    Core("Core", Muscle.Core),
+    Abs("Abs", Muscle.Core),
+    Obliques("Obliques", Muscle.Core),
     ;
 
     companion object {
@@ -56,6 +57,7 @@ val MAIN_PARTS: Map<Muscle, List<Target>> = mapOf(
     Muscle.Legs to listOf(Target.Quads, Target.Hamstrings),
     Muscle.Back to listOf(Target.Lats, Target.UpperBack),
     Muscle.Shoulders to listOf(Target.FrontDelts, Target.SideDelts, Target.RearDelts),
+    Muscle.Core to listOf(Target.Abs, Target.Obliques),
 )
 
 /** How much each set counts for a part an exercise also works (see [alsoWorks]). */
@@ -180,6 +182,12 @@ fun muscleOf(name: String, own: Map<String, Muscle> = emptyMap()): Muscle? =
 /** Whether a catalogue exercise mostly works [part] (any exercise when [part] is null), for the catalogue's part chips. */
 fun inPart(ex: CatalogExercise, part: Target?): Boolean = part == null || targetOf(ex.name, ex.muscle) == part
 
+/** Core exercises for the obliques, by name: rotation, anti-rotation and side bending. */
+val OBLIQUE_WORDS = arrayOf(
+    "oblique", "twist", "pallof", "woodchop", "wood chop", "side plank", "side bend", "windmill",
+    "suitcase", "figure 8", "rotation", "landmine 180",
+)
+
 /** The [Target] an exercise works, from its catalogue (or your own) muscle and its name. */
 fun targetOf(name: String, own: Map<String, Muscle> = emptyMap()): Target? = targetOf(name, muscleOf(name, own))
 
@@ -190,6 +198,8 @@ fun targetOf(name: String, own: Map<String, Muscle> = emptyMap()): Target? = tar
  */
 fun targetOf(name: String, muscle: Muscle?): Target? {
     fun has(vararg words: String) = words.any { it in name.lowercase() }
+    // Twisting, resisting a twist, and bending (or not bending) sideways: obliques. The rest of core: abs.
+    if (muscle == Muscle.Core && has(*OBLIQUE_WORDS)) return Target.Obliques
     if (muscle in listOf(Muscle.Legs, Muscle.Glutes, Muscle.Back, Muscle.Shoulders)) {
         when {
             has("calf") -> return Target.Calves
@@ -213,7 +223,7 @@ fun targetOf(name: String, muscle: Muscle?): Target? {
         Muscle.Chest -> Target.Chest
         Muscle.Triceps -> Target.Triceps
         Muscle.Biceps -> Target.Biceps
-        Muscle.Core -> Target.Core
+        Muscle.Core -> Target.Abs
         Muscle.FullBody, Muscle.Other, null -> null
     }
 }

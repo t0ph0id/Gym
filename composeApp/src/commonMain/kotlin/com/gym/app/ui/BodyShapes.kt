@@ -35,10 +35,10 @@ internal class BodyShape(val part: Target?, val points: FloatArray)
 internal val FRONT_SHAPES: List<BodyShape> = listOf(
     BodyShape(Target.Chest, floatArrayOf(51.84f, 41.63f, 51.02f, 55.1f, 57.96f, 57.96f, 67.76f, 55.51f, 70.61f, 47.35f, 62.04f, 41.63f)), // chest
     BodyShape(Target.Chest, floatArrayOf(29.8f, 46.53f, 31.43f, 55.51f, 40.82f, 57.96f, 48.16f, 55.1f, 47.76f, 42.04f, 37.55f, 42.04f)), // chest
-    BodyShape(Target.Core, floatArrayOf(68.57f, 63.27f, 67.35f, 57.14f, 58.78f, 59.59f, 60f, 64.08f, 60.41f, 83.27f, 65.71f, 78.78f, 66.53f, 69.8f)), // obliques
-    BodyShape(Target.Core, floatArrayOf(33.88f, 78.37f, 33.06f, 71.84f, 31.02f, 63.27f, 32.24f, 57.14f, 40.82f, 59.18f, 39.18f, 63.27f, 39.18f, 83.67f)), // obliques
-    BodyShape(Target.Core, floatArrayOf(56.33f, 59.18f, 57.96f, 64.08f, 58.37f, 77.96f, 58.37f, 92.65f, 56.33f, 98.37f, 55.1f, 104.08f, 51.43f, 107.76f, 51.02f, 84.49f, 50.61f, 67.35f, 51.02f, 57.14f)), // abs
-    BodyShape(Target.Core, floatArrayOf(43.67f, 58.78f, 48.57f, 57.14f, 48.98f, 67.35f, 48.57f, 84.49f, 48.16f, 107.35f, 44.49f, 103.67f, 40.82f, 91.43f, 40.82f, 78.37f, 41.22f, 64.49f)), // abs
+    BodyShape(Target.Obliques, floatArrayOf(68.57f, 63.27f, 67.35f, 57.14f, 58.78f, 59.59f, 60f, 64.08f, 60.41f, 83.27f, 65.71f, 78.78f, 66.53f, 69.8f)), // obliques
+    BodyShape(Target.Obliques, floatArrayOf(33.88f, 78.37f, 33.06f, 71.84f, 31.02f, 63.27f, 32.24f, 57.14f, 40.82f, 59.18f, 39.18f, 63.27f, 39.18f, 83.67f)), // obliques
+    BodyShape(Target.Abs, floatArrayOf(56.33f, 59.18f, 57.96f, 64.08f, 58.37f, 77.96f, 58.37f, 92.65f, 56.33f, 98.37f, 55.1f, 104.08f, 51.43f, 107.76f, 51.02f, 84.49f, 50.61f, 67.35f, 51.02f, 57.14f)), // abs
+    BodyShape(Target.Abs, floatArrayOf(43.67f, 58.78f, 48.57f, 57.14f, 48.98f, 67.35f, 48.57f, 84.49f, 48.16f, 107.35f, 44.49f, 103.67f, 40.82f, 91.43f, 40.82f, 78.37f, 41.22f, 64.49f)), // abs
     BodyShape(Target.Biceps, floatArrayOf(16.73f, 68.16f, 17.96f, 71.43f, 22.86f, 66.12f, 28.98f, 53.88f, 27.76f, 49.39f, 20.41f, 55.92f)), // biceps
     BodyShape(Target.Biceps, floatArrayOf(71.43f, 49.39f, 70.2f, 54.69f, 76.33f, 66.12f, 81.63f, 71.84f, 82.86f, 68.98f, 78.78f, 55.51f)), // biceps
     BodyShape(Target.Triceps, floatArrayOf(69.39f, 55.51f, 69.39f, 61.63f, 75.92f, 72.65f, 77.55f, 70.2f, 75.51f, 67.35f)), // triceps

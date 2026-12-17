@@ -201,14 +201,19 @@ TARGET_REGION = {
     "Quads": "Legs", "Hamstrings": "Legs", "Calves": "Legs", "Adductors": "Legs",
     "Lats": "Back", "Upper back": "Back", "Lower back": "Back",
     "Front delts": "Shoulders", "Side delts": "Shoulders", "Rear delts": "Shoulders",
+    "Abs": "Core", "Obliques": "Core",
 }
-REGION_DEFAULT = {"Legs": "Quads", "Back": "Upper back", "Shoulders": "Front delts"}
+REGION_DEFAULT = {"Legs": "Quads", "Back": "Upper back", "Shoulders": "Front delts", "Core": "Abs"}
+OBLIQUE_WORDS = ("oblique", "twist", "pallof", "woodchop", "wood chop", "side plank", "side bend", "windmill",
+                 "suitcase", "figure 8", "rotation", "landmine 180")
 
 
 def target_of(exercise, muscle):
     """The part of the muscle group an exercise works ("Hamstrings"), or the muscle itself."""
     n = (exercise or "").lower()
     has = lambda *words: any(w in n for w in words)  # noqa: E731
+    if muscle == "Core" and has(*OBLIQUE_WORDS):
+        return "Obliques"
     if muscle in ("Legs", "Glutes", "Back", "Shoulders"):
         for words, target in (
             (("calf",), "Calves"),
@@ -234,7 +239,7 @@ def target_of(exercise, muscle):
 # PlanSuggest.kt (alsoWorks): keep in sync. Your own exercises can set theirs (alsoWorks, enum names).
 SECONDARY_SHARE = 0.5
 TARGET_ENUM = {"UpperBack": "Upper back", "LowerBack": "Lower back", "FrontDelts": "Front delts",
-               "SideDelts": "Side delts", "RearDelts": "Rear delts"}
+               "SideDelts": "Side delts", "RearDelts": "Rear delts", "Core": "Abs"}
 
 
 def custom_also():

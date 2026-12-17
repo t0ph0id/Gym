@@ -176,6 +176,8 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Upper back" to "Espalda alta",
     "Lower back" to "Lumbares",
     "Front delts" to "Deltoides anterior",
+    "Abs" to "Abdominales",
+    "Obliques" to "Oblicuos",
     "Side delts" to "Deltoides lateral",
     "Rear delts" to "Deltoides posterior",
     "Name it for me" to "Poner nombre automáticamente",
