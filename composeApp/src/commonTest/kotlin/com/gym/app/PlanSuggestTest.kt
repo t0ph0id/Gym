@@ -149,6 +149,14 @@ class PlanSuggestTest {
     }
 
     @Test
+    fun aMuscleRestsForFourDays() {
+        // Chest and shoulders today-ish, then days off: still resting after 3 days, free after 5.
+        val chest = { days: Int -> listOf(point("chris", "Chest press machine", 3, days, "w")) }
+        assertTrue(Target.Chest in recentTargets(chest(3), listOf("chris"), now))
+        assertTrue(recentTargets(chest(5), listOf("chris"), now).isEmpty())
+    }
+
+    @Test
     fun partnersRecentWorkoutsRestToo() {
         val pts = history + point("tester", "Hip thrust", 3, 0, "today")
         assertTrue(Target.Glutes in recentTargets(pts, listOf("chris", "tester"), now))

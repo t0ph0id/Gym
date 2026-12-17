@@ -58,7 +58,7 @@ You can also train on your own ("Just me") while staying paired.
     buzzes on time. Allow notifications when asked, the first time a rest starts.
 11. **Your days (Quick start):** once you have history, **Quick start** lists your usual days
     ("Back & Biceps · 13 days ago"), in the order Suggest a plan would pick them, plus **Empty
-    workout**. Days whose muscles are resting (trained in your last 2 workouts within a week) go last,
+    workout**. Days whose muscles are resting (trained in your last 2 workouts within 4 days) go last,
     faded, saying why ("Legs trained yesterday"); the rest are ordered by how little their main
     muscles were trained over 8 weeks, counted as in Suggest, with "least trained" on the top one,
     then by how long ago they were done. Picking

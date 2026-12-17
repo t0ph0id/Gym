@@ -171,7 +171,7 @@ const val PARTNER_EXERCISES = 2
 const val RECENT_WORKOUTS = 2
 
 /** ...if those workouts were within this many days. */
-const val REST_DAYS = 7
+const val REST_DAYS = 4
 
 /** The muscle an exercise is filed under: built-in catalogue first, then your own exercises. */
 fun muscleOf(name: String, own: Map<String, Muscle> = emptyMap()): Muscle? =
