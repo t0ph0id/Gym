@@ -381,7 +381,7 @@ private fun PlanCard(plan: Plan, canStart: Boolean, onStart: () -> Unit, onEdit:
                 Text(plan.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     if (plan.exercises.isEmpty()) t("No exercises")
-                    else "${plan.exercises.size} · " + plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
+                    else plan.exercises.joinToString(", ") { exerciseLabel(it.name, it.oneSide, it.grip, it.hold) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

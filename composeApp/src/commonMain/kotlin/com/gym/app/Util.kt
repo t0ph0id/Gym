@@ -207,3 +207,6 @@ fun watchCalories(samples: List<EnergySample>, from: Long, to: Long, prefer: Str
     }.filterValues { it > 0 }
     return byOrigin[prefer] ?: byOrigin.values.maxOrNull()
 }
+
+/** Setting prefix: the remembered-weights repair has run for this pair (see GymViewModel.repairMemory). */
+const val MEMORY_REPAIRED = "memoryRepaired."

@@ -154,13 +154,11 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
             Spacer(Modifier.width(6.dp))
             Text("Add a $what link")
         }
-        // Only where other apps can share into Gym (not on iPhone yet: that needs a share extension).
-        if (com.gym.app.LocalAppPlatform.current.canReceiveShares) Text(
-            "Tip: on a $what in Chrome, Instagram or any app, tap Share → Gym.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        ) else Text(
-            "Tip: copy a $what's link (Share → Copy Link), then tap Add a $what link and paste it.",
+        // How to add one, until the list has something in it: sharing in from another app where Gym
+        // can receive shares (not on iPhone yet: that needs a share extension), else copying the link.
+        if (recipes.isEmpty()) Text(
+            if (com.gym.app.LocalAppPlatform.current.canReceiveShares) "Tip: on a $what in Chrome, Instagram or any app, tap Share → Gym."
+            else "Tip: copy a $what's link (Share → Copy Link), then tap Add a $what link and paste it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -264,8 +262,9 @@ private fun RecipeCard(
                     Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
+            // Two 40 dp buttons stack to about the picture's height, so the card isn't taller than it.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = onFavourite) {
+                IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (r.favourite) Icons.Default.Star else Icons.Default.StarBorder,
                         if (r.favourite) "Remove from favourites" else "Add to favourites",
@@ -273,7 +272,7 @@ private fun RecipeCard(
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, if (r.isWarmUp) "Warm-up options" else "Recipe options") }
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, if (r.isWarmUp) "Warm-up options" else "Recipe options") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(if (r.isWarmUp) "Edit note & muscles" else "Edit note & tags") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
                         DropdownMenuItem(text = { Text("Reload picture & title") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; onRefresh() })

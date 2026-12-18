@@ -120,6 +120,11 @@ private fun Root(vm: GymViewModel) {
         vm.emom.stop(onlyIf = running)
     }
 
+    // Once per pair on this phone: repair remembered weights a faulty save wiped.
+    LaunchedEffect(session.profile?.partnershipId) {
+        if (session.profile?.partnershipId != null) vm.repairMemoryOnce(platform)
+    }
+
     // A link shared into Gym (Share → Gym): save it once you're in your pair, then show Recipes.
     val shared by platform.sharedText.collectAsState()
     val paired = session.profile?.partnershipId != null
