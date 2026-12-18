@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.gym.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/chrisdearing/myApps/Gym/tools/gym-mcp/.venv/bin/python</string>
+    <string>-W</string><string>ignore</string>
+    <string>/Users/chrisdearing/myApps/Gym/tools/gym-backup/backup.py</string>
+  </array>
+  <!-- Sundays 20:00; if the Mac was asleep then, it runs at the next wake. -->
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>/Users/chrisdearing/Library/Logs/gym-backup.log</string>
+  <key>StandardErrorPath</key><string>/Users/chrisdearing/Library/Logs/gym-backup.log</string>
+</dict>
+</plist>

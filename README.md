@@ -50,6 +50,8 @@ You can also train on your own ("Just me") while staying paired.
    stored on the phone. **Export my data** saves everything the pair has (plans, workouts with every
    set, remembered weights, notes, progress, gyms, your own exercises and recipes, but not exercise
    photos) as one JSON file, `gym-backup-<date>.json`, through the share sheet (Files, Drive, email).
+   A Mac also backs everything up by itself every Sunday, see
+   [`tools/gym-backup/README.md`](tools/gym-backup/README.md).
 9. **Machine notes:** tap **Add note** under a name in a workout to save settings such as "seat 4,
    back pad 2". Notes are kept per person, exercise, gym and machine brand, and show every time.
 10. **Rest timer:** ticking a set off starts a countdown bar at the bottom (−15s, +15s, Skip). The
