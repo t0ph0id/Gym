@@ -342,8 +342,9 @@ internal fun ExerciseCard(
                             // In a circuit, only after its last exercise (the end of a round).
                             val ticked = active && updated.done && !s.done
                             if (ticked && vm.emom.running.value == null && (lastInCircuit || updated.warmUp)) vm.rest.start()
-                            // In an EMOM, ticking a heavier (or lighter) set moves your later sets to it.
-                            if (ticked && !updated.warmUp && member == vm.uid && vm.emom.running.value?.exerciseId == exercise.id) {
+                            // In an EMOM, ticking a heavier (or lighter) set moves that person's later sets to it
+                            // (anyone's: the timer runs on one phone).
+                            if (ticked && !updated.warmUp && vm.emom.running.value?.exerciseId == exercise.id) {
                                 carryWeight(updated, theirs.filter { !it.warmUp }).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
                             }
                             if (ticked && !updated.warmUp && member == vm.uid) onTicked(updated)

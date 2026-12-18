@@ -165,6 +165,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Me" to "Yo",
     "Both" to "Ambos",
     "Least trained: {0}" to "Menos entrenado: {0}",
+    "{0} behind" to "Atrasado: {0}",
     "Deadlifts" to "Peso muerto",
     "Calves" to "Gemelos",
     "Hamstrings" to "Isquiotibiales",

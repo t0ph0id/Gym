@@ -54,9 +54,9 @@ class PlanSuggestTest {
     fun picksExercisesYouAlreadyDoAndYourUsualEquipment() {
         // Wide enough to reach glutes, which squats and leg presses already count half sets for.
         val s = suggestPlan(history, listOf("chris"), now, focusCount = 7, makeId = ::id)!!
-        // Back's two exercises go to two different parts, never trained ones first.
+        // Back's two exercises go to two different parts: its main ones (upper back, lats) before lower back.
         val back = s.plan.exercises.filter { targetOf(it.name)!!.region == Muscle.Back }.map { targetOf(it.name) }
-        assertEquals(listOf(Target.UpperBack, Target.LowerBack), back)
+        assertEquals(listOf(Target.UpperBack, Target.Lats), back)
         // Within a part, exercises done before come first.
         val rowed = suggestPlan(history + point("chris", "Seated cable row", 3, 105), listOf("chris"), now, focusCount = 4, makeId = ::id)!!
         assertEquals("Seated cable row", rowed.plan.exercises.first { targetOf(it.name) == Target.UpperBack }.name)
@@ -146,6 +146,26 @@ class PlanSuggestTest {
         assertTrue(recentTargets(old, listOf("chris"), now).isEmpty())
         val s = suggestPlan(old, listOf("chris"), now, makeId = ::id)!!
         assertTrue(s.rested.isEmpty())
+    }
+
+    @Test
+    fun legsPickQuadsAndHamstringsBeforeAdductorsAndCalves() {
+        // Adductors and calves trained least, as on Chris's December: still the main parts come first.
+        val pts = listOf(
+            point("chris", "Hip adduction machine", 12, 20), point("chris", "Calf leg press", 19, 20),
+            point("chris", "Leg press", 21, 20), point("chris", "Lying leg curl", 22, 20),
+        )
+        val s = suggestPlan(pts, listOf("chris"), now, chosen = FocusGroup.Legs.muscles, withPartner = false, makeId = ::id)!!
+        val legs = s.plan.exercises.mapNotNull { targetOf(it.name) }.filter { it.region == Muscle.Legs }
+        assertEquals(setOf(Target.Quads, Target.Hamstrings), legs.take(2).toSet(), "$legs")
+    }
+
+    @Test
+    fun theBalanceCardNamesThePartFurthestBehind() {
+        val pts = listOf(point("chris", "Pallof press", 10, 5), point("chris", "Lat pulldown", 4, 5), point("chris", "Shrug", 12, 5))
+        val loads = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!.loads
+        assertEquals(Target.Abs, laggingPart(loads)) // abs 0 beats lats 4
+        assertEquals(null, laggingPart(loads.filter { it.muscle != Muscle.Core && it.muscle != Muscle.Back }))
     }
 
     @Test

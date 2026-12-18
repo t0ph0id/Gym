@@ -11,6 +11,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmomTest {
+    @Test
+    fun finishingOrDiscardingAWorkoutStopsOnlyItsEmom() {
+        val timer = EmomTimer()
+        timer.start("w1", "ex1", "Deadlift", 10, 60, now = 0)
+        timer.stopFor("w2") // another workout: keeps running
+        assertEquals("w1", timer.running.value?.workoutId)
+        timer.stopFor("w1")
+        assertNull(timer.running.value)
+    }
+
     private val start = 1_000_000L
     private val emom = Emom("w", "e", "Deadlift", startsAt = start, intervalMs = 60_000, rounds = 10)
 

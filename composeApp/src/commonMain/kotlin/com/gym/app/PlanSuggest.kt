@@ -122,6 +122,10 @@ data class MuscleLoad(
         get() = lagging?.let { minOf(sets, it.sets * MAIN_PARTS.getValue(muscle).size) } ?: sets
 }
 
+/** The main part furthest behind in its group (see [MuscleLoad.lagging]), the one with the fewest sets; null when none is. */
+fun laggingPart(loads: List<MuscleLoad>): Target? =
+    loads.mapNotNull { it.lagging }.minWithOrNull(compareBy({ it.sets }, { it.target.ordinal }))?.target
+
 data class PlanSuggestion(
     val plan: Plan,
     /** The muscles the plan works, least trained first. */
@@ -359,7 +363,10 @@ fun suggestPlan(
         // A muscle you picked keeps them, after the others, so the plan still covers all of it.
         // A lagging main part goes first, so the plan works on the gap that put the muscle in it.
         val load = loads.first { it.muscle == m }
-        val targets = load.targets.map { it.target }.sortedBy { it != load.lagging?.target }
+        // Then the main parts (quads and hamstrings before calves and adductors), least trained first.
+        val mainParts = MAIN_PARTS[m].orEmpty()
+        val targets = load.targets.map { it.target }
+            .sortedWith(compareBy({ it != load.lagging?.target }, { mainParts.isNotEmpty() && it !in mainParts }))
             .let { all -> if (m in main) all.sortedBy { it in recent } else all.filter { it !in recent }.ifEmpty { all } }
             .map { it to candidates(it) }.filter { it.second.isNotEmpty() }
         if (targets.isEmpty()) return@flatMap emptyList()

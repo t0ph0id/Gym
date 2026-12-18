@@ -68,6 +68,11 @@ class EmomTimer {
     fun stop(onlyIf: Emom? = null) {
         if (onlyIf == null || running.value == onlyIf) running.value = null
     }
+
+    /** Stops it if it belongs to workout [workoutId] (finished, discarded or deleted). */
+    fun stopFor(workoutId: String) {
+        if (running.value?.workoutId == workoutId) running.value = null
+    }
 }
 
 /** "1:00", "0:45", "2:30" */

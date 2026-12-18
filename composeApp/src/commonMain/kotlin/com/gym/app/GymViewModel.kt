@@ -652,6 +652,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             repo.finishWorkout(pid, finished, changes, result.progress)
         }
         rest.stop() // no point resting after the last set
+        emom.stopFor(workout.id)
         back()
     }
 
@@ -848,6 +849,8 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     fun deleteWorkout(wid: String) {
         val pid = currentPid
+        // Its EMOM would run on unseen, and while one runs, ticking a set starts no rest timer.
+        emom.stopFor(wid)
         task {
             // A finished one also wrote remembered weights, "Last time" and bests: go back to each
             // setup's previous session (as if this workout had no exercises), then delete it.

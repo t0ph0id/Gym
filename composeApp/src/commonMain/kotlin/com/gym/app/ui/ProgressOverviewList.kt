@@ -62,6 +62,7 @@ import com.gym.app.matches
 import com.gym.app.monthSummary
 import com.gym.app.nowMillis
 import com.gym.app.t
+import com.gym.app.laggingPart
 import com.gym.app.muscleName
 import com.gym.app.BalancePeriod
 import com.gym.app.muscleBalance
@@ -209,9 +210,14 @@ private fun BalanceCard(loads: List<MuscleLoad>, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // As Suggest a plan sees it: the least trained muscle (core left out; it's rarely planned).
-                loads.filter { it.muscle != Muscle.Core }.minByOrNull { it.sets }?.takeIf { heat.isNotEmpty() }?.let { l ->
-                    val m = l.muscle
-                    Text(t("Least trained: {0}", muscleName(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                // Plus the part furthest behind in its group (abs next to obliques), as Suggest shows it.
+                if (heat.isNotEmpty()) {
+                    val least = loads.filter { it.muscle != Muscle.Core }.minByOrNull { it.sets }
+                    val behind = laggingPart(loads)
+                    listOfNotNull(
+                        least?.let { t("Least trained: {0}", muscleName(it.muscle)) },
+                        behind?.let { t("{0} behind", t(it.label)) },
+                    ).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
