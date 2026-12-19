@@ -317,7 +317,7 @@ Pair them, start a workout, and type on one screen.
 
 ## Exercise catalogue
 
-The built-in exercises are in `Catalog.kt`, which has 132 exercises, including 21 kettlebell and 13
+The built-in exercises are in `Catalog.kt`, which has 133 exercises, including 22 kettlebell and 13
 Smith machine moves. The picker can filter by equipment.
 Photos and how-to steps come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
 which is public domain. Photos load from the jsDelivr CDN, pinned to one dataset commit, and Coil caches

@@ -261,7 +261,7 @@ class PlanSuggestTest {
             "Back squat" to Target.Quads, "Leg press" to Target.Quads, "Leg extension" to Target.Quads, "Walking lunge" to Target.Quads,
             "Standing calf raise" to Target.Calves, "Smith calf raise" to Target.Calves, "Hip adduction machine" to Target.Adductors,
             "Hip abduction machine" to Target.Abductors, "Hip thrust" to Target.Glutes, "Sumo deadlift" to Target.Glutes,
-            "Deadlift" to Target.LowerBack, "Back extension" to Target.LowerBack, "Rack pull" to Target.LowerBack,
+            "Deadlift" to Target.LowerBack, "Kettlebell deadlift" to Target.LowerBack, "Back extension" to Target.LowerBack, "Rack pull" to Target.LowerBack,
             "Lat pulldown" to Target.Lats, "Pull-up" to Target.Lats, "Straight-arm pulldown" to Target.Lats, "Chin-up" to Target.Lats,
             "Seated cable row" to Target.UpperBack, "Face pull" to Target.UpperBack, "Shrug" to Target.UpperBack, "T-bar row" to Target.UpperBack,
             "Lateral raise" to Target.SideDelts, "Upright row" to Target.SideDelts, "Cable lateral raise" to Target.SideDelts,

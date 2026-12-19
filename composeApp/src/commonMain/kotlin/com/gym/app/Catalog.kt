@@ -97,6 +97,7 @@ object Catalog {
             ex("T-bar row", Equipment.Barbell, "T-Bar_Row_with_Handle")
             ex("Rack pull", Equipment.Barbell, "Rack_Pulls")
             ex("Single-arm dumbbell row", Equipment.Dumbbell, "One-Arm_Dumbbell_Row")
+            ex("Kettlebell deadlift", Equipment.Kettlebell)
             ex("Kettlebell row", Equipment.Kettlebell, "One-Arm_Kettlebell_Row")
             ex("Renegade row", Equipment.Kettlebell, "Alternating_Renegade_Row")
             ex("Pull-up", Equipment.Bodyweight, "Pullups")
