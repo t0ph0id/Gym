@@ -202,8 +202,15 @@ get the `.jar` again:
 curl -o tools/firestore-emulator/cloud-firestore-emulator-v1.23.0.jar https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.23.0.jar
 ```
 
-After changing `firestore.rules`, run the tests, then paste the rules into the Firebase console and
-publish them.
+A push that changes `firestore.rules` or its tests runs them first (`tools/git-hooks/pre-push`, a few
+seconds) and is stopped if one fails or they can't run. Turn that on once per clone:
+
+```bash
+git config core.hooksPath tools/git-hooks
+```
+
+After changing `firestore.rules`, commit and push, and only then paste the rules into the Firebase
+console and publish them: publishing there isn't checked by anything.
 
 ### One side and holds
 

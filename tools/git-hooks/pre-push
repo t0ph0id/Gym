@@ -1,0 +1,28 @@
+#!/bin/sh
+# Before a push that changes the database rules (or their tests): runs tools/rules_test.py on the
+# rules exactly as committed, and stops the push if a check fails or can't run. Other pushes go
+# straight through. Turned on once per clone: git config core.hooksPath tools/git-hooks
+remote=$1
+root=$(git rev-parse --show-toplevel) || exit 1
+dir=
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 1' INT TERM
+
+# Git gives one line per branch being pushed.
+while read -r _ commit _ _; do
+    case $commit in *[!0]*) ;; *) continue ;; esac # a branch being deleted
+    changed=$(git rev-list -1 "$commit" --not --remotes="$remote" -- firestore.rules tools/rules_test.py) || exit 1
+    [ -n "$changed" ] || continue
+
+    echo "The database rules changed: checking them before pushing..."
+    dir=$(mktemp -d) && mkdir "$dir/tools" &&
+        git show "$commit:firestore.rules" >"$dir/firestore.rules" &&
+        git show "$commit:tools/rules_test.py" >"$dir/tools/rules_test.py" &&
+        ln -s "$root/tools/firestore-emulator" "$dir/tools/firestore-emulator" || exit 1
+    if ! env -u RULES_FILE python3 "$dir/tools/rules_test.py" </dev/null; then
+        echo "Push stopped: the database rules failed their checks, or the checks couldn't run (see above). Nothing was pushed." >&2
+        exit 1
+    fi
+    rm -rf "$dir"
+done
+exit 0
