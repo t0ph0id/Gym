@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Gym MCP server: read-only questions about your Gym app data (Firestore), for Claude.
+Gym MCP server: questions about your Gym app data (Firestore) for Claude, and (writer.py) logging
+or fixing workouts and saving plans.
 
-Speaks MCP over stdio (newline-delimited JSON-RPC). Signs in with a Google service account key
-(ideally one with only the "Cloud Datastore Viewer" role), at $GYM_MCP_KEY or
-~/.config/gym-mcp/service-account.json. Nothing here writes to Firestore.
+Speaks MCP over stdio (newline-delimited JSON-RPC). Reads with a Google service account key that has
+only the "Cloud Datastore Viewer" role, at $GYM_MCP_KEY or ~/.config/gym-mcp/service-account.json.
+Only the write tools in writer.py write, with their own key (see there).
 
 Muscle groups come from the app's own catalogue (composeApp/.../Catalog.kt), read at start-up, plus
 your custom exercises from Firestore.
@@ -595,13 +596,19 @@ TOOLS = [
      {"days": {"type": "integer", "description": "Default 56"}, "person": PERSON}, t_training_balance),
 ]
 
+import writer  # noqa: E402 - needs the helpers above
+
+writer.bind(sys.modules[__name__])
+WRITE_TOOLS = {n for n, _, _, _ in writer.TOOLS}
+TOOLS += writer.TOOLS
+
 
 # ---------------------------------------------------------------- MCP over stdio
 
 def tool_list():
     return [
         {"name": n, "description": d, "inputSchema": {"type": "object", "properties": props},
-         "annotations": {"readOnlyHint": True}}
+         "annotations": {"readOnlyHint": False, "destructiveHint": True} if n in WRITE_TOOLS else {"readOnlyHint": True}}
         for n, d, props, _ in TOOLS
     ]
 
@@ -626,7 +633,8 @@ def handle(msg):
         version = (msg.get("params") or {}).get("protocolVersion") or PROTOCOL
         result = {"protocolVersion": version, "capabilities": {"tools": {}},
                   "serverInfo": {"name": "gym", "version": "1.0.0"},
-                  "instructions": "Read-only access to the Gym app's workouts. Weights are kg."}
+                  "instructions": ("The Gym app's workouts and plans. Weights are kg. edit_workout, log_workout and save_plan "
+                                   "write to the app's data: use dry_run first when unsure.")}
     elif method == "tools/list":
         result = {"tools": tool_list()}
     elif method == "tools/call":
