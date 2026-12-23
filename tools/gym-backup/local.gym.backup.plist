@@ -9,9 +9,9 @@
     <string>-W</string><string>ignore</string>
     <string>/Users/chrisdearing/myApps/Gym/tools/gym-backup/backup.py</string>
   </array>
-  <!-- Sundays 20:00; if the Mac was asleep then, it runs at the next wake. -->
+  <!-- Every day 20:00; if the Mac was asleep then, it runs at the next wake. -->
   <key>StartCalendarInterval</key>
-  <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
   <key>StandardOutPath</key><string>/Users/chrisdearing/Library/Logs/gym-backup.log</string>
   <key>StandardErrorPath</key><string>/Users/chrisdearing/Library/Logs/gym-backup.log</string>
 </dict>

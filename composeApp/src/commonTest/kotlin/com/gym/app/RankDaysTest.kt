@@ -79,4 +79,12 @@ class RankDaysTest {
         assertEquals("Back trained today", r.last().reason)
         assertEquals(emptyList(), r.first().resting, "the lats and upper back are fresh")
     }
+
+    @Test
+    fun oneOffDaysWaitBehindShowMore() {
+        fun d(name: String, times: Int) = RankedDay(TrainingDay(name, chest, 3, times), emptyList(), emptyList(), 0.0)
+        val ranked = listOf(d("a", 1), d("b", 3), d("c", 1), d("d", 2), d("e", 1))
+        assertEquals(listOf("a", "b", "d"), mainDays(ranked, atLeast = 3).map { it.day.name }, "in the same order")
+        assertEquals(ranked, mainDays(ranked), "a short list shows them all")
+    }
 }

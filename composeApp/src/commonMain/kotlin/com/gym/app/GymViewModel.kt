@@ -302,7 +302,7 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             variant = variant,
             chosen = chosen,
             withPartner = withPartner,
-        )
+        )?.let { it.copy(plan = withUsualSetups(it.plan, points, homeGymId())) }
     }
 
     /** Quick start's days ([yourDays]) for me, ordered like Suggest a plan would pick them ([rankDays]). */
@@ -368,11 +368,11 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
      * Writes go through Firestore's local cache, so we navigate straight away; the suspend call only
      * returns once the server confirms (which may be much later in a gym basement).
      */
-    fun startWorkout(plan: Plan?, gymId: String = homeGymId(), solo: Boolean = false) {
+    fun startWorkout(plan: Plan?, gymId: String = homeGymId(), solo: Boolean = false, saved: Boolean = true) {
         val pid = currentPid
         val workout = Workout(
             id = newId(),
-            planId = plan?.id,
+            planId = plan?.id?.takeIf { saved },
             name = plan?.name ?: DEFAULT_WORKOUT_NAME,
             gymId = gymId,
             exercises = plan?.exercises.orEmpty().map {
@@ -397,6 +397,16 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         task { repo.saveWorkoutAndSets(pid, workout, sets) }
         navigate(Screen.Workout(workout.id))
     }
+
+    /** Starts a suggested plan without saving it, set up as you usually do each exercise at [gymId]. */
+    fun startSuggested(plan: Plan, points: List<ProgressPoint>, gymId: String, solo: Boolean) =
+        startWorkout(withUsualSetups(plan, points, gymId), gymId, solo, saved = false)
+
+    private fun withUsualSetups(plan: Plan, points: List<ProgressPoint>, gymId: String): Plan =
+        plan.withUsualSetups(points, gymId, uid, gyms.byId(gymId)?.brands.orEmpty(), ::isFreeWeight)
+
+    /** Whether my last finished workout was a "Just me" one: what the start dialog offers first. */
+    fun trainedSoloLast(): Boolean = workouts.value.firstOrNull { it.finishedAt != null && it.includes(uid) }?.isSolo ?: false
 
     /** Starts a new workout with the same exercises as [source] (e.g. "repeat last workout"). */
     fun repeatWorkout(source: Workout, gymId: String = source.gymId ?: homeGymId(), solo: Boolean = false) {
@@ -490,7 +500,10 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
      */
     fun topUpSets(workout: Workout, exercise: WorkoutExercise, sets: List<WorkoutSet>, count: Int, reps: Int? = null) {
         val pid = currentPid
-        val plan = emomSetsForAll(sets, members(workout), count, reps, exercise, uid, nowMillis(), ::newId) { m -> memory.value.weight(m, workout, exercise) }
+        val plan = emomSetsForAll(sets, members(workout), count, reps, exercise, uid, nowMillis(), ::newId, ramp = { m ->
+            // Being turned on right now counts as an EMOM too.
+            memory.value.ramp(m, workout, exercise.copy(emomSeconds = exercise.emomSeconds ?: 60))
+        }) { m -> memory.value.weight(m, workout, exercise) }
         plan.changed.forEach { (before, after) -> updateSet(workout.id, before, after) }
         if (plan.added.isNotEmpty()) task { repo.saveSets(pid, workout.id, plan.added) }
     }

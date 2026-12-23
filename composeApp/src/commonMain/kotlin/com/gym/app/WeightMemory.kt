@@ -67,6 +67,20 @@ class WeightMemory(
     fun weight(member: String, workout: Workout, ex: WorkoutExercise): Double? =
         weight(member, ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, ex.grip, ex.hold)
 
+    /**
+     * The weights of [member]'s last session with an EMOM exercise, round by round, when they built up
+     * (82.5, 82.5, 85, …); empty for other exercises, or when it was one weight throughout.
+     */
+    fun ramp(member: String, workout: Workout, ex: WorkoutExercise): List<Double> {
+        if (ex.emomSeconds == null || ex.hold) return emptyList()
+        val weights = lastTime(member, workout, ex)?.sets.orEmpty().map { it.weight ?: return emptyList() }
+        return if (weights.distinct().size > 1) weights else emptyList()
+    }
+
+    /** What to fill in for [member]'s working set [index] (from 0): that round of the [ramp], else the remembered weight. */
+    fun prefill(member: String, workout: Workout, ex: WorkoutExercise, index: Int): Double? =
+        ramp(member, workout, ex).atRound(index) ?: weight(member, workout, ex)
+
     /** What [member] did last time for this exercise in the same setup, if anything. */
     fun lastTime(member: String, workout: Workout, ex: WorkoutExercise): Performance? {
         val last = byMember[member]?.last ?: return null
@@ -117,7 +131,7 @@ class WeightMemory(
     fun noteKey(workout: Workout, ex: WorkoutExercise): String =
         weightKeys(ex.name, gymOf(workout, ex), ex.brand, ex.oneSide, hold = ex.hold).first()
 
-    /** Fresh sets for each member, pre-filled with their remembered weight and the target reps. */
+    /** Fresh sets for each member, pre-filled with their remembered weight (an EMOM's build-up, see [ramp]) and the target reps. */
     fun newSets(
         workout: Workout,
         ex: WorkoutExercise,
@@ -126,10 +140,9 @@ class WeightMemory(
         now: Long,
         newId: () -> String,
     ): List<WorkoutSet> = members.flatMap { member ->
-        val w = weight(member, workout, ex)
         (0 until ex.targetSets).map { i ->
             WorkoutSet(
-                id = newId(), exerciseId = ex.id, uid = member, order = i, weight = w,
+                id = newId(), exerciseId = ex.id, uid = member, order = i, weight = prefill(member, workout, ex, i),
                 reps = ex.targetReps, updatedBy = updatedBy, updatedAt = now,
             )
         }
@@ -153,8 +166,8 @@ class WeightMemory(
             if (s.done || s.warmUp) return@mapNotNull null
             val exBefore = before.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
             val exAfter = after.exercises.firstOrNull { it.id == s.exerciseId } ?: return@mapNotNull null
-            val old = previous.weight(s.uid, before, exBefore)
-            val new = weight(s.uid, after, exAfter)
+            val old = previous.prefill(s.uid, before, exBefore, s.order)
+            val new = prefill(s.uid, after, exAfter, s.order)
             if (old == new || (s.weight != null && s.weight != old)) null
             else s.copy(weight = new, updatedBy = updatedBy, updatedAt = now)
         }
@@ -333,7 +346,7 @@ internal fun topSet(sets: List<WorkoutSet>, hold: Boolean): WorkoutSet? =
     else sets.maxWithOrNull(compareBy<WorkoutSet>({ it.weight ?: -1.0 }, { it.reps ?: -1 }))
 
 /** "80×10 · 80×10 · 85×8" (bodyweight sets show just the reps); a [hold]'s as "20 s" or "5 kg 20 s". */
-fun Performance.summary(hold: Boolean = false): String = sets.joinToString(" · ") { s ->
+fun Performance.summary(hold: Boolean = false): String = groupRepeats(sets.map { s ->
     val kg = s.weight?.takeIf { it > 0 }
     when {
         hold && kg != null -> "${formatWeight(kg)} kg ${s.reps ?: 0} s"
@@ -342,17 +355,32 @@ fun Performance.summary(hold: Boolean = false): String = sets.joinToString(" · 
         kg != null -> "${formatWeight(kg)} kg"
         else -> "${s.reps ?: 0} reps"
     }
+}).joinToString(" · ")
+
+/**
+ * A long list of sets (over [GROUP_OVER], e.g. an EMOM) with equal ones in a row put together:
+ * "3 × (82.5 × 3)" instead of the same thing three times. Shorter lists stay as they are.
+ */
+fun groupRepeats(labels: List<String>): List<String> {
+    if (labels.size <= GROUP_OVER) return labels
+    val runs = mutableListOf<Pair<String, Int>>()
+    for (l in labels) {
+        val last = runs.lastOrNull()
+        if (last?.first == l) runs[runs.lastIndex] = l to last.second + 1 else runs += l to 1
+    }
+    return runs.map { (l, n) -> if (n == 1) l else "$n × ($l)" }
 }
+
+private const val GROUP_OVER = 5
 
 /**
  * The usual next step up from [kg]: 1 kg for light dumbbells (whole kilos under 10; 7.5 is a machine
- * or plate step, so 2.5), 2.5 kg up to 50 kg, then 5 kg.
+ * or plate step, so 2.5), otherwise 2.5 kg.
  */
-fun nextWeight(kg: Double): Double = kg + when {
-    kg < 10 && kg % 1.0 == 0.0 -> 1.0
-    kg < 50 -> 2.5
-    else -> 5.0
-}
+fun nextWeight(kg: Double): Double = kg + if (kg < 10 && kg % 1.0 == 0.0) 1.0 else 2.5
+
+/** Round [index]'s weight of a ramp, staying at its last one after that; null without a ramp. */
+fun List<Double>.atRound(index: Int): Double? = getOrNull(index) ?: lastOrNull()
 
 /**
  * What [uid]'s remembered weights and bests are missing: a pre-fill weight for every setup with a

@@ -71,6 +71,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
@@ -276,7 +278,10 @@ fun HomeScreen(vm: GymViewModel) {
             onDismiss = { choosingDay = false },
         )
     }
-    if (suggesting) SuggestPlanDialog(vm, hasHistory = history.isNotEmpty()) { suggesting = false }
+    if (suggesting) SuggestPlanDialog(
+        vm, hasHistory = history.isNotEmpty(), canStart = active == null,
+        onStart = starter::startSuggested, onDismiss = { suggesting = false },
+    )
 
 }
 
@@ -418,18 +423,12 @@ private fun HistoryCard(workout: Workout, gymName: String?, solo: Boolean = fals
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(workout.name, style = MaterialTheme.typography.titleMedium)
-            if (solo) {
+            val where = listOfNotNull(gymName, if (solo) t("Just me") else null)
+            if (where.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Person, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(if (gymName != null) Icons.Default.Place else Icons.Default.Person, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(4.dp))
-                    Text(t("Just me"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (gymName != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Place, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(4.dp))
-                    Text(gymName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(where.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (workout.exercises.isNotEmpty()) {
@@ -445,21 +444,41 @@ private fun HistoryCard(workout: Workout, gymName: String?, solo: Boolean = fals
     }
 }
 
-/** The last 8 weeks at a glance: a square per day (filled = trained), with each week's count. */
+/** This week's days on one line (filled = trained); tapped open, the last 8 weeks with each week's count. */
 @Composable
 private fun WeekCalendar(history: List<Workout>) {
     val weeks = remember(history) { workoutCalendar(history.map { it.startedAt }, nowMillis(), weeks = 8) }
     val filled = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Card(onClick = { open = !open }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             val thisWeek = weeks.last().total
-            Text(
-                t("This week: {0} · last 8 weeks: {1}", tn(thisWeek, "1 workout", "{0} workouts"), weeks.sumOf { it.total }),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    t("This week: {0} · last 8 weeks: {1}", tn(thisWeek, "1 workout", "{0} workouts"), weeks.sumOf { it.total }),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    if (open) t("Show this week only") else t("Show the last 8 weeks"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            if (!open) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    t("M T W T F S S").split(" ").forEachIndexed { i, day ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(Modifier.size(14.dp).background(if (weeks.last().perDay[i] > 0) filled else empty, RoundedCornerShape(3.dp)))
+                        }
+                    }
+                }
+                return@Column
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     t("M T W T F S S").split(" ").forEach {
@@ -525,10 +544,6 @@ private fun HistorySearch(
     }
 }
 
-/**
- * A Home tab with less side padding than the default, so all four names stay on one line even with
- * the phone's text size turned up.
- */
 /** A compact start button: icon, title and one line of detail. */
 @Composable
 private fun ActionTile(
@@ -573,6 +588,10 @@ private fun PairAvatars(vm: GymViewModel) {
     }
 }
 
+/**
+ * A Home tab with less side padding than the default, so all four names stay on one line even with
+ * the phone's text size turned up.
+ */
 @Composable
 private fun HomeTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Tab(

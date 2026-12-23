@@ -13,6 +13,7 @@ import com.gym.app.KIND_RECIPE
 import androidx.compose.material.icons.filled.SelfImprovement
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +95,7 @@ class RecipesUi(private val vm: GymViewModel) {
     var adding by mutableStateOf(false)
     var editing by mutableStateOf<Recipe?>(null)
     var query by mutableStateOf("")
+    var searching by mutableStateOf(false)
     var tag by mutableStateOf<String?>(null)
     var favouritesOnly by mutableStateOf(false)
 }
@@ -142,14 +145,25 @@ internal fun muscleLabel(name: String): String = Muscle.entries.firstOrNull { it
 @Composable
 private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
     val what = if (ui.warmUps) "warm-up" else "recipe"
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!ui.warmUps, onClick = { ui.warmUps = false; ui.query = "" }, label = { Text("Recipes") },
-                leadingIcon = { Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp)) })
-            FilterChip(ui.warmUps, onClick = { ui.warmUps = true; ui.query = "" }, label = { Text("Warm-ups") },
-                leadingIcon = { Icon(Icons.Default.SelfImprovement, null, Modifier.size(16.dp)) })
+    val searching = ui.searching || ui.query.isNotEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Everything on one line: which list, then search and add as icons; the search box only when used.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The chips scroll if they don't fit (large text), so the buttons keep their size.
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!ui.warmUps, onClick = { ui.warmUps = false; ui.query = "" }, label = { Text("Recipes") },
+                    leadingIcon = { Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp)) })
+                FilterChip(ui.warmUps, onClick = { ui.warmUps = true; ui.query = "" }, label = { Text("Warm-ups") },
+                    leadingIcon = { Icon(Icons.Default.SelfImprovement, null, Modifier.size(16.dp)) })
+            }
+            if (recipes.isNotEmpty()) {
+                IconButton(onClick = { ui.searching = !searching; ui.query = "" }, modifier = Modifier.size(40.dp)) {
+                    Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Close search" else "Search")
+                }
+                FilledTonalIconButton(onClick = { ui.adding = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Add, "Add a $what link") }
+            }
         }
-        OutlinedButton(onClick = { ui.adding = true }, modifier = Modifier.fillMaxWidth()) {
+        if (recipes.isEmpty()) OutlinedButton(onClick = { ui.adding = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Add, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Add a $what link")
@@ -163,7 +177,7 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (recipes.isNotEmpty()) {
-            OutlinedTextField(
+            if (searching) OutlinedTextField(
                 value = ui.query,
                 onValueChange = { ui.query = it.take(40) },
                 placeholder = { Text(if (ui.warmUps) "Search warm-ups" else "Search recipes") },

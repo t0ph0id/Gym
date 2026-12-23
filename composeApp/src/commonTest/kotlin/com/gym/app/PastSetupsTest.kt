@@ -58,4 +58,21 @@ class PastSetupsTest {
         val fresh = ex.withSetup(null, "evo", emptyList())
         assertEquals(listOf(null, null, false), listOf(fresh.brand, fresh.grip, fresh.oneSide))
     }
+
+    @Test
+    fun suggestedPlansUseYourUsualSetup() {
+        fun p(name: String, gym: String, at: Long, grip: String? = null, brand: String? = null, side: Boolean = false, hold: Boolean = false, reps: Int = 10) =
+            ProgressPoint(id = "$name$at", workoutId = "w$at", uid = "me", exercise = name, exerciseKey = exerciseKey(name), gymId = gym, at = at, grip = grip, brand = brand, oneSide = side, hold = hold, topReps = reps, sets = 3)
+        val pts = listOf(
+            p("Triceps pushdown", "home", 1, grip = "Rope", brand = "Technogym"), p("Triceps pushdown", "other", 5, grip = "Bar", brand = "gym80"),
+            p("Cable curl", "other", 5, brand = "gym80", side = true), p("Plank", "home", 3, hold = true, reps = 45),
+        )
+        val plan = Plan(exercises = listOf("Triceps pushdown", "Cable curl", "Plank", "Leg press").map { PlanExercise(name = it, sets = 3, reps = 10) })
+        val (push, curl, plank, press) = plan.withUsualSetups(pts, "home", "me", listOf("Technogym")) { false }.exercises
+        assertEquals("Rope" to "Technogym", push.grip to push.brand)
+        // Only done elsewhere: how you do it carries over, a machine that isn't here doesn't.
+        assertEquals(true to null, curl.oneSide to curl.brand)
+        assertEquals(true to 45, plank.hold to plank.reps)
+        assertEquals(PlanExercise(name = "Leg press", sets = 3, reps = 10), press)
+    }
 }

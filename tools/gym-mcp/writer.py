@@ -9,6 +9,7 @@ After a finished workout changes, its progress records, personal bests and remem
 worked out again exactly as the app does when you fix a workout in History (a Python copy of
 WeightMemory.refinish in composeApp/.../WeightMemory.kt: keep the two in sync).
 """
+import copy
 import difflib
 import os
 import re
@@ -483,21 +484,55 @@ def gym_id(name):
     raise g.UserError(f"No gym {name!r}. Gyms: {', '.join(gs.values())}.")
 
 
-def load_workout(wid):
+class Seen:
+    """The version of everything an edit was worked out from, to check nothing changed before it's saved."""
+
+    def __init__(self):
+        self.docs, self.colls = {}, {}
+
+    def doc(self, path):
+        snap = g.db().document(path).get()
+        self.docs[path] = snap.update_time if snap.exists else None
+        return snap
+
+    def coll(self, path):
+        snaps = list(g.db().collection(path).stream())
+        self.colls[path] = {d.id: d.update_time for d in snaps}
+        return snaps
+
+    def check(self, db, tx):
+        for path, version in self.docs.items():
+            snap = db.document(path).get(transaction=tx)
+            if (snap.update_time if snap.exists else None) != version:
+                raise g.UserError(CHANGED)
+        for path, versions in self.colls.items():
+            if {d.id: d.update_time for d in db.collection(path).stream(transaction=tx)} != versions:
+                raise g.UserError(CHANGED)
+
+
+CHANGED = ("The workout or the remembered weights changed in the app while this was being worked out, so nothing was "
+           "saved. Look at the workout again (get_workout) and retry.")
+MAX_WRITES = 500  # in one Firestore transaction
+
+
+def load_workout(wid, seen):
     pid, _ = g.pair()
-    doc = g.db().document(f"partnerships/{pid}/workouts/{wid}").get()
+    doc = seen.doc(f"partnerships/{pid}/workouts/{wid}")
     if not doc.exists:
         raise g.UserError(f"No workout {wid!r}.")
-    sets = [s.to_dict() for s in g.db().collection(f"partnerships/{pid}/workouts/{wid}/sets").stream()]
-    return doc.to_dict(), sets
+    return doc.to_dict(), [s.to_dict() for s in seen.coll(f"partnerships/{pid}/workouts/{wid}/sets")]
 
 
-def save(edit, before_sets, new_workout, dry_run):
-    """Works out the progress records etc., then writes it all in batches (or only reports it)."""
+def save(edit, before, before_sets, seen, dry_run):
+    """
+    Works out the progress records etc., then writes it all at once (or only reports it). [before] is the
+    stored workout, None for a new one; only its changed fields are written. If the app changed any of what
+    this was worked out from ([seen]), nothing is saved.
+    """
     pid, _ = g.pair()
     w = edit.w
     edit.tidy_circuits()
-    memory = {d_id: d for d_id, d in g.coll("lastWeights")}
+    memory = {d.id: d.to_dict() or {} for d in seen.coll(f"partnerships/{pid}/lastWeights")}
     progress = [p for _, p in g.coll("progress")]
     own_equipment = {key(c.get("name")): c.get("equipment") for _, c in g.coll("exercises")}
     mem, points, delete_ids, prs = refinish(w, edit.sets, progress, memory, edit.home, g.machine_links(), own_equipment)
@@ -521,12 +556,12 @@ def save(edit, before_sets, new_workout, dry_run):
     base = f"partnerships/{pid}"
     wref = db.document(f"{base}/workouts/{w['id']}")
     ops = []
-    if new_workout:
+    if before is None:
         ops.append(lambda b: b.set(wref, w))
     else:
-        fields = {"exercises": w["exercises"], "warmUp": w.get("warmUp"), "mobility": w.get("mobility"),
-                  "name": w.get("name"), "prs": w.get("prs") or {}}
-        ops.append(lambda b: b.update(wref, fields))
+        fields = {k: w[k] for k in ("exercises", "warmUp", "mobility", "name", "prs") if k in w and w[k] != before.get(k)}
+        if fields:
+            ops.append(lambda b: b.update(wref, fields))
     for sid in edit.deleted_sets:
         ops.append(lambda b, sid=sid: b.delete(db.document(f"{base}/workouts/{w['id']}/sets/{sid}")))
     for s in new_sets:
@@ -537,11 +572,18 @@ def save(edit, before_sets, new_workout, dry_run):
         ops.append(lambda b, i=i: b.delete(db.document(f"{base}/progress/{i}")))
     for uid, lw in mem.items():
         ops.append(lambda b, uid=uid, lw=lw: b.set(db.document(f"{base}/lastWeights/{uid}"), lw))
-    for i in range(0, len(ops), 400):
-        batch = db.batch()
-        for op in ops[i:i + 400]:
-            op(batch)
-        batch.commit()
+    if len(ops) > MAX_WRITES:
+        raise g.UserError(f"That's {len(ops)} changes at once (at most {MAX_WRITES}); split it into smaller edits.")
+    from google.cloud import firestore
+
+    @firestore.transactional
+    def commit(tx):
+        seen.check(db, tx)
+        for op in ops:
+            op(tx)
+
+    if ops:
+        commit(db.transaction())
     result["saved"] = True
     return result
 
@@ -571,13 +613,15 @@ def t_edit_workout(args):
     wid = args.get("id")
     if not wid:
         raise g.UserError("Give a workout id (from list_workouts).")
-    w, sets = load_workout(wid)
+    seen = Seen()
+    w, sets = load_workout(wid, seen)
+    before = copy.deepcopy(w)
     edit = Edit(wid, w, list(sets))
     if args.get("name"):
         w["name"] = args["name"].strip()
     for op in args.get("changes") or []:
         edit.apply(op)
-    return save(edit, sets, False, bool(args.get("dry_run")))
+    return save(edit, before, sets, seen, bool(args.get("dry_run")))
 
 
 def parse_when(s):
@@ -607,7 +651,7 @@ def t_log_workout(args):
     edit = Edit(wid, w, [])
     for op in args.get("changes") or []:
         edit.apply(op)
-    return save(edit, [], True, bool(args.get("dry_run")))
+    return save(edit, None, [], Seen(), bool(args.get("dry_run")))
 
 
 def plan_exercise(item, labels):

@@ -37,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.TrainingDay
 import com.gym.app.daysAgoLabel
+import com.gym.app.mainDays
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.gym.app.exerciseLabel
 
 /**
@@ -47,6 +50,8 @@ import com.gym.app.exerciseLabel
 fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDay) -> Unit, onEmpty: () -> Unit, onDismiss: () -> Unit) {
     val points by vm.progress.collectAsState()
     val ranked = remember(days, points) { vm.rankedDays(days, points) }
+    val main = remember(ranked) { mainDays(ranked) }
+    var all by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Quick start")) },
@@ -57,7 +62,10 @@ fun YourDaysDialog(vm: GymViewModel, days: List<TrainingDay>, onDay: (TrainingDa
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ranked.forEach { r -> key(r.day.name) { DayRow(r) { onDay(r.day) } } }
+                (if (all) ranked else main).forEach { r -> key(r.day.name) { DayRow(r) { onDay(r.day) } } }
+                if (!all && ranked.size > main.size) {
+                    TextButton(onClick = { all = true }, modifier = Modifier.fillMaxWidth()) { Text(t("Show {0} more", ranked.size - main.size)) }
+                }
             }
         },
         // In the dialog's buttons, so it shows however long the list is.

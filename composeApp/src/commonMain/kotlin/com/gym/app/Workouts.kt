@@ -136,6 +136,16 @@ fun restingFor(workout: Workout, muscle: Muscle, recent: Set<Target>, own: Map<S
 }
 
 /**
+ * Which of Quick start's days ([ranked], in order) to show first: those done more than once, plus the
+ * next ones in the order until there are [atLeast]. The other one-offs wait behind "Show more".
+ */
+fun mainDays(ranked: List<RankedDay>, atLeast: Int = 5): List<RankedDay> {
+    val usual = ranked.filter { it.day.times > 1 }
+    val filler = ranked.filter { it.day.times <= 1 }.take((atLeast - usual.size).coerceAtLeast(0))
+    return ranked.filter { it in usual || it in filler }
+}
+
+/**
  * [days] in the order Suggest a plan would pick them: days whose muscles aren't resting first, the
  * least trained of those first (over the same 8 weeks), then the one done longest ago. Days with a
  * resting muscle go last, saying which ("Legs trained yesterday"); the top day says "least trained".

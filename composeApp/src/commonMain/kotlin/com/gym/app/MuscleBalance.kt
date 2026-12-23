@@ -11,10 +11,11 @@ import kotlinx.datetime.minus
  * resting now, and each muscle's sets per week for each person.
  */
 
-enum class BalancePeriod(val label: String, val weeks: Int) {
-    Four("4 weeks", 4),
-    Eight("8 weeks", 8),
-    Quarter("3 months", 13),
+/** [short] is for the chips, which have to fit on one line. */
+enum class BalancePeriod(val label: String, val short: String, val weeks: Int) {
+    Four("4 weeks", "4 wk", 4),
+    Eight("8 weeks", "8 wk", 8),
+    Quarter("3 months", "3 mo", 13),
 }
 
 /** One week of a muscle: its Monday and each person's finished sets that week (half for a muscle a set also worked). */

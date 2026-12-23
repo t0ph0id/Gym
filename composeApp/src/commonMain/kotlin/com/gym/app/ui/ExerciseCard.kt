@@ -75,6 +75,7 @@ import com.gym.app.formatWeight
 import com.gym.app.nowMillis
 import com.gym.app.positionOf
 import com.gym.app.summary
+import com.gym.app.groupRepeats
 import kotlinx.coroutines.delay
 
 /* One exercise in a workout: both people's sets, its menu and dialogs, and the collapsed form. */
@@ -345,7 +346,7 @@ internal fun ExerciseCard(
                             // In an EMOM, ticking a heavier (or lighter) set moves that person's later sets to it
                             // (anyone's: the timer runs on one phone).
                             if (ticked && !updated.warmUp && vm.emom.running.value?.exerciseId == exercise.id) {
-                                carryWeight(updated, theirs.filter { !it.warmUp }).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
+                                carryWeight(updated, theirs.filter { !it.warmUp }, memory.ramp(member, workout, exercise)).forEach { (b, a) -> vm.updateSet(workout.id, b, a) }
                             }
                             if (ticked && !updated.warmUp && member == vm.uid) onTicked(updated)
                         }
@@ -518,7 +519,7 @@ internal fun FinishedExerciseCard(
                             if (done.isNotEmpty() || warmUps.isEmpty()) append(
                                 if (done.isEmpty()) t("no sets")
                                 // No-break spaces keep "40 × 12" together when the line wraps.
-                                else done.joinToString(" · ") { s -> setLabel(s.weight, s.reps, exercise.hold, isCarry(exercise.name)).replace(" ", "\u00A0") },
+                                else groupRepeats(done.map { s -> setLabel(s.weight, s.reps, exercise.hold, isCarry(exercise.name)) }).joinToString(" · ") { it.replace(" ", "\u00A0") },
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,

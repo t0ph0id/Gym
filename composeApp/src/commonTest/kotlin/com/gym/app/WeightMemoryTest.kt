@@ -372,7 +372,8 @@ class WeightMemoryTest {
         assertEquals(4.0, nextWeight(3.0))
         assertEquals(10.0, nextWeight(7.5))
         assertEquals(32.5, nextWeight(30.0))
-        assertEquals(55.0, nextWeight(50.0))
+        assertEquals(52.5, nextWeight(50.0))
+        assertEquals(90.0, nextWeight(87.5))
     }
 
     // ---- holds (reps are seconds) ----

@@ -38,6 +38,8 @@ data class CatalogExercise(
     val equipment: Equipment,
     /** Folder id in free-exercise-db (public domain), or null if there's no picture. */
     val imageId: String? = null,
+    /** No picture of its own, but another exercise's start photo shows the same position. */
+    val startPhotoOf: String? = null,
     val custom: Boolean = false,
     /** For your own exercises: the CustomExercise id (its photo is stored under this id). */
     val customId: String? = null,
@@ -48,8 +50,9 @@ data class CatalogExercise(
 ) {
     /** Start and end position photos. */
     private val photoId: String? get() = imageId?.takeIf { it !in ExerciseInstructions.noPhotos }
-    val imageUrls: List<String> get() = photoId?.let { id -> listOf(imageUrl(id, 0), imageUrl(id, 1)) }.orEmpty()
-    val thumbnailUrl: String? get() = photoId?.let { imageUrl(it, 0) }
+    val imageUrls: List<String>
+        get() = photoId?.let { id -> listOf(imageUrl(id, 0), imageUrl(id, 1)) } ?: listOfNotNull(startPhotoOf?.let { imageUrl(it, 0) })
+    val thumbnailUrl: String? get() = (photoId ?: startPhotoOf)?.let { imageUrl(it, 0) }
     val instructions: List<String>
         get() = imageId?.let { ExerciseInstructions.byId[it] ?: MobilityData.instructions[it] }.orEmpty()
 }
@@ -64,8 +67,8 @@ private fun imageUrl(id: String, index: Int) = "$IMAGE_BASE/$id/$index.jpg"
 /** Built-in exercises. Ones you add yourselves are stored in Firestore as [CustomExercise]. */
 object Catalog {
     private class Group(val muscle: Muscle, val list: MutableList<CatalogExercise>) {
-        fun ex(name: String, equipment: Equipment, imageId: String? = null) {
-            list += CatalogExercise(name, muscle, equipment, imageId)
+        fun ex(name: String, equipment: Equipment, imageId: String? = null, startPhotoOf: String? = null) {
+            list += CatalogExercise(name, muscle, equipment, imageId, startPhotoOf)
         }
     }
 
@@ -97,7 +100,7 @@ object Catalog {
             ex("T-bar row", Equipment.Barbell, "T-Bar_Row_with_Handle")
             ex("Rack pull", Equipment.Barbell, "Rack_Pulls")
             ex("Single-arm dumbbell row", Equipment.Dumbbell, "One-Arm_Dumbbell_Row")
-            ex("Kettlebell deadlift", Equipment.Kettlebell)
+            ex("Kettlebell deadlift", Equipment.Kettlebell, startPhotoOf = "Kettlebell_Sumo_High_Pull")
             ex("Kettlebell row", Equipment.Kettlebell, "One-Arm_Kettlebell_Row")
             ex("Renegade row", Equipment.Kettlebell, "Alternating_Renegade_Row")
             ex("Pull-up", Equipment.Bodyweight, "Pullups")

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import com.gym.app.FocusGroup
@@ -42,16 +44,26 @@ import com.gym.app.REST_DAYS
 import com.gym.app.Screen
 import com.gym.app.partnersOf
 import com.gym.app.MuscleLoad
+import com.gym.app.Plan
+import com.gym.app.ProgressPoint
+import com.gym.app.exerciseLabel
 import com.gym.app.Target
 import com.gym.app.planName
 
 /**
- * "Suggest a plan": shows the muscles trained least in the last 8 weeks and a plan for them, which
- * can be saved to Plans. [hasHistory] = there are finished workouts, so an empty progress list
+ * "Suggest a plan": a plan for the muscles trained least in the last 8 weeks, to start now or save to
+ * Plans, with those muscles' numbers below it. [hasHistory] = there are finished workouts, so an empty progress list
  * just means it's still loading.
  */
 @Composable
-fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Unit) {
+fun SuggestPlanDialog(
+    vm: GymViewModel,
+    hasHistory: Boolean,
+    /** False while a workout is running: then it can only be saved. */
+    canStart: Boolean,
+    onStart: (plan: Plan, points: List<ProgressPoint>, solo: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val progress by vm.progress.collectAsState()
     var both by remember { mutableStateOf(false) }
     var variant by remember { mutableIntStateOf(0) }
@@ -110,6 +122,31 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
+                        Text(suggestion.plan.name, style = MaterialTheme.typography.titleMedium)
+                        suggestion.plan.warmUp.takeUnless { it.isEmpty }?.let {
+                            Text("Warm-up: ${it.summary()}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        suggestion.plan.exercises.forEach { ex ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(exerciseLabel(ex.name, ex.oneSide, ex.grip, ex.hold))
+                                    listOfNotNull(suggestion.targets[ex.id]?.takeIf { Target.of(it.region).size > 1 }?.label, ex.brand).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Text("${ex.sets} × ${ex.reps}" + if (ex.hold) " s" else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        suggestion.plan.mobility.takeUnless { it.isEmpty }?.let {
+                            Text("Cool-down: ${it.summary()}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { variant++ }) {
+                            Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Other exercises")
+                        }
+                        // Below the plan: why these muscles.
+                        HorizontalDivider()
                         // The 8-week breakdown is how Auto picks; with your own pick only those muscles' lines show.
                         if (groups.isEmpty()) Text(
                             "Least trained in the last ${suggestion.days / 7} weeks " +
@@ -132,46 +169,23 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                             )
                         }
                         TextButton(onClick = { onDismiss(); vm.navigate(Screen.MuscleBalance(both)) }) { Text("See muscle balance") }
-                        HorizontalDivider()
-                        Text(suggestion.plan.name, style = MaterialTheme.typography.titleMedium)
-                        suggestion.plan.warmUp.takeUnless { it.isEmpty }?.let {
-                            Text("Warm-up: ${it.summary()}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        suggestion.plan.exercises.forEach { ex ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(ex.name)
-                                    suggestion.targets[ex.id]?.takeIf { Target.of(it.region).size > 1 }?.let {
-                                        Text(it.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                Text("${ex.sets} × ${ex.reps}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        suggestion.plan.mobility.takeUnless { it.isEmpty }?.let {
-                            Text("Cool-down: ${it.summary()}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        TextButton(onClick = { variant++ }) {
-                            Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Other exercises")
-                        }
-                        Text(
-                            "Saved plans can be edited like any other.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
         },
         confirmButton = {
             Button(
+                onClick = { suggestion?.let { onDismiss(); onStart(it.plan, progress, !both) } },
+                enabled = suggestion != null && !loading && canStart,
+            ) { Text("Start") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
                 onClick = { suggestion?.let { vm.saveSuggestedPlan(it.plan) }; onDismiss() },
                 enabled = suggestion != null && !loading,
             ) { Text("Save plan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -181,13 +195,16 @@ private fun LoadRow(load: MuscleLoad, focus: Boolean, resting: Boolean, recent: 
     Row(Modifier.fillMaxWidth()) {
         Text(
             load.muscle.label,
-            Modifier.weight(1f),
+            Modifier.padding(end = 8.dp),
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         Text(
             (if (resting) "resting · " else "") + (load.lagging?.let { "${it.target.label.lowercase()} behind · " } ?: "") +
-                (who?.let { "$it " } ?: "") + setsLabel(load.sets),
+                (who?.let { "$it " } ?: "") + setsLabel(load.sets).replace(" ", "\u00A0"),
+            // The name keeps its line; this wraps if it has to.
+            Modifier.weight(1f),
+            textAlign = TextAlign.End,
             fontWeight = if (focus) FontWeight.Bold else FontWeight.Normal,
             color = if (focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

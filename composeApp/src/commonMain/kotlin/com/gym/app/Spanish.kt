@@ -169,6 +169,10 @@ internal val SPANISH: Map<String, String> = mapOf(
     "{0} behind" to "Atrasado: {0}",
     "Not signed out: some changes may not be saved to your account yet. Connect to the internet and try again." to
         "No se ha cerrado la sesión: puede que algunos cambios aún no estén guardados en tu cuenta. Conéctate a internet e inténtalo de nuevo.",
+    "Show this week only" to "Mostrar solo esta semana",
+    "Show the last 8 weeks" to "Mostrar las últimas 8 semanas",
+    "Show {0} more" to "Mostrar {0} más",
+    "Both of us" to "Los dos",
     "Deadlifts" to "Peso muerto",
     "Calves" to "Gemelos",
     "Hamstrings" to "Isquiotibiales",

@@ -2,6 +2,7 @@ package com.gym.app.state
 
 import com.gym.app.WorkoutExercise
 import com.gym.app.WorkoutSet
+import com.gym.app.atRound
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Seconds before the first round starts, to get to the bar. */
@@ -81,12 +82,16 @@ fun formatInterval(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toS
 /**
  * Stepping up during an EMOM: when [ticked] is ticked at a new weight, your later unticked sets
  * follow it, as long as they're all at one weight (a ramp you planned set by set is left alone).
+ * So is last time's build-up ([ramp]) while this set and the later ones are still on it.
  * Returns the sets to change, as (before, after).
  */
-fun carryWeight(ticked: WorkoutSet, mine: List<WorkoutSet>): List<Pair<WorkoutSet, WorkoutSet>> {
+fun carryWeight(ticked: WorkoutSet, mine: List<WorkoutSet>, ramp: List<Double> = emptyList()): List<Pair<WorkoutSet, WorkoutSet>> {
     val weight = ticked.weight ?: return emptyList()
     val later = mine.filter { it.order > ticked.order && !it.done && it.id != ticked.id }
     val their = later.map { it.weight }.distinct().singleOrNull() ?: return emptyList()
+    val round = mine.sortedBy { it.order }.mapIndexed { i, s -> s.id to i }.toMap()
+    fun onRamp(s: WorkoutSet) = s.weight == round[s.id]?.let { ramp.atRound(it) }
+    if (ramp.isNotEmpty() && onRamp(ticked) && later.all(::onRamp)) return emptyList()
     if (their == weight) return emptyList()
     return later.map { it to it.copy(weight = weight) }
 }
@@ -97,6 +102,8 @@ data class EmomSets(val changed: List<Pair<WorkoutSet, WorkoutSet>>, val added: 
 /**
  * Your sets ([mine]) for an EMOM of [count] rounds: unticked ones get [reps] (when given), and new
  * ones are added like the last set until there are [count]. Never removes a set or changes a ticked one.
+ * With a [ramp] (last time's build-up), added sets carry on along it; [fillRamp] (EMOM is being turned
+ * on) also puts it into sets that still hold the plain remembered weight.
  */
 fun emomSets(
     mine: List<WorkoutSet>,
@@ -108,17 +115,25 @@ fun emomSets(
     newId: () -> String,
     /** Who's making the change (the phone running the timer), when it's someone else's sets. */
     updatedBy: String = uid,
+    ramp: List<Double> = emptyList(),
+    fillRamp: Boolean = false,
     rememberedWeight: () -> Double?,
 ): EmomSets {
-    val changed = if (reps == null) emptyList() else mine.filter { !it.done && it.reps != reps }.map { it to it.copy(reps = reps) }
-    val last = mine.maxByOrNull { it.order }
+    val sorted = mine.sortedBy { it.order }
+    val fill = fillRamp && ramp.isNotEmpty() && sorted.none { it.done } && sorted.all { it.weight == rememberedWeight() }
+    val after = sorted.mapIndexed { i, s ->
+        if (s.done) s else s.copy(reps = reps ?: s.reps, weight = if (fill) ramp.atRound(i) else s.weight)
+    }
+    val changed = sorted.zip(after).filter { (a, b) -> a != b }
+    val last = after.lastOrNull()
+    val alongRamp = ramp.isNotEmpty() && (last == null || last.weight == ramp.atRound(after.lastIndex))
     val added = (mine.size until count).mapIndexed { i, _ ->
         WorkoutSet(
             id = newId(),
             exerciseId = exercise.id,
             uid = uid,
             order = (last?.order ?: -1) + 1 + i,
-            weight = last?.weight ?: rememberedWeight(),
+            weight = (if (alongRamp) ramp.atRound(mine.size + i) else last?.weight) ?: rememberedWeight(),
             reps = reps ?: last?.reps ?: exercise.targetReps,
             updatedBy = updatedBy,
             updatedAt = now,
@@ -140,11 +155,12 @@ fun emomSetsForAll(
     updatedBy: String,
     now: Long,
     newId: () -> String,
+    ramp: (member: String) -> List<Double> = { emptyList() },
     rememberedWeight: (member: String) -> Double?,
 ): EmomSets {
     val each = members.map { member ->
         val theirs = sets.filter { it.uid == member && it.exerciseId == exercise.id && !it.warmUp }
-        emomSets(theirs, count, reps, exercise, member, now, newId, updatedBy) { rememberedWeight(member) }
+        emomSets(theirs, count, reps, exercise, member, now, newId, updatedBy, ramp(member), fillRamp = exercise.emomSeconds == null) { rememberedWeight(member) }
     }
     return EmomSets(each.flatMap { it.changed }, each.flatMap { it.added })
 }

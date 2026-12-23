@@ -265,6 +265,7 @@ fun GymRadioRow(gym: GymLocation, selected: Boolean, onClick: () -> Unit) {
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         androidx.compose.material3.RadioButton(selected = selected, onClick = null)
         Column(Modifier.weight(1f)) {

@@ -63,6 +63,27 @@ fun WorkoutExercise.withSetup(setup: PastSetup?, gymId: String, brandsHere: Coll
         brand = setup?.brand?.takeIf { b -> setup.gymId == gymId || brandsHere.any { it.equals(b, ignoreCase = true) } },
     )
 
+/**
+ * This plan with each exercise the way you usually do it (grip, one side, hold, brand), so its history
+ * and weights match: as last done at [gymId], else anywhere. A hold also takes its last time in
+ * seconds, since the plan's reps don't fit it. Exercises never done stay as they are.
+ */
+fun Plan.withUsualSetups(
+    points: List<ProgressPoint>,
+    gymId: String,
+    me: String,
+    brandsHere: Collection<String>,
+    freeWeight: (String) -> Boolean,
+): Plan = copy(exercises = exercises.map { e ->
+    val setups = pastSetups(points, e.name, gymId, me)
+    val setup = defaultSetup(setups, gymId, freeWeight(e.name)) ?: setups.firstOrNull() ?: return@map e
+    val set = WorkoutExercise(id = e.id, name = e.name).withSetup(setup, gymId, brandsHere)
+    e.copy(
+        oneSide = set.oneSide, hold = set.hold, grip = set.grip, brand = set.brand,
+        reps = if (set.hold) setup.topReps ?: e.reps else e.reps,
+    )
+})
+
 /** "V-handle · One side · Technogym", or "" when nothing is set. */
 fun setupParts(setup: PastSetup): List<String> =
     listOfNotNull(setup.grip, t("One side").takeIf { setup.oneSide }, t("Hold").takeIf { setup.hold }, setup.brand)

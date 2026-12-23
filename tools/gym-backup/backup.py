@@ -1,13 +1,14 @@
-"""Weekly backup of the Gym app's data to dated JSON files on this Mac.
+"""Daily backup of the Gym app's data to dated JSON files on this Mac.
 
 Reads everything under the pair in Firestore (the pair document and every collection below it, so
 new collections are included without changing this script) plus both people's profiles, with the
 read-only service account the gym MCP server uses. Writes nothing to Firestore.
 
-    tools/gym-mcp/.venv/bin/python tools/gym-backup/backup.py [--dir DIR] [--keep N]
+    tools/gym-mcp/.venv/bin/python tools/gym-backup/backup.py [--dir DIR] [--days N] [--weeks N]
 
-Files are gym-backup-YYYY-MM-DD.json in DIR (default ~/Documents/Gym backups); only the newest N
-(default 12, about three months of weekly runs) are kept. Run weekly by launchd, see README.md.
+Files are gym-backup-YYYY-MM-DD.json in DIR (default ~/Documents/Gym backups). Kept: the newest N daily
+ones (default 14), plus the newest of each week for the last N weeks that have one (default 12). Run
+daily by launchd, see README.md.
 """
 
 import argparse
@@ -51,10 +52,27 @@ def dump(doc_ref):
     return out
 
 
+def to_remove(names, days, weeks):
+    """The backups (file names) no longer needed: not among the newest [days], nor the newest of a recent week."""
+    dated = {}
+    for n in names:
+        try:
+            dated[n] = dt.date.fromisoformat(n[len("gym-backup-"):-len(".json")])
+        except ValueError:
+            pass  # not one of ours: leave it alone
+    newest = sorted(dated, key=dated.get, reverse=True)
+    weekly = {}
+    for n in newest:
+        weekly.setdefault(dated[n].isocalendar()[:2], n)
+    keep = set(newest[:days]) | set(list(weekly.values())[:weeks])
+    return [n for n in newest if n not in keep]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="~/Documents/Gym backups")
-    ap.add_argument("--keep", type=int, default=12)
+    ap.add_argument("--days", type=int, default=14)
+    ap.add_argument("--weeks", type=int, default=12)
     args = ap.parse_args()
 
     folder = Path(args.dir).expanduser()
@@ -80,9 +98,9 @@ def main():
         if os.path.exists(tmp):
             os.unlink(tmp)
 
-    old = sorted(folder.glob("gym-backup-*.json"))[:-args.keep] if args.keep > 0 else []
-    for p in old:
-        p.unlink()
+    old = to_remove([p.name for p in folder.glob("gym-backup-*.json")], max(args.days, 1), args.weeks)
+    for name in old:
+        (folder / name).unlink()
 
     counts = {k: len(v) for k, v in backup["partnership"].get("collections", {}).items()}
     print(f"{dt.datetime.now():%Y-%m-%d %H:%M} saved {target.name} ({target.stat().st_size // 1024} KB): {counts}; removed {len(old)} old")

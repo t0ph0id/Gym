@@ -97,14 +97,16 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
         ) {
             item {
                 // Wrapped rather than scrolling, so every choice shows at large text.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hasPartner) {
+                // Each group stays together, so with larger text the periods move to a second line as one.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (hasPartner) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(!both, onClick = { both = false }, label = { Text(t("Me")) })
                         FilterChip(both, onClick = { both = true }, label = { Text(t("Both")) })
-                        Box(Modifier.width(4.dp))
                     }
-                    BalancePeriod.entries.forEach { p ->
-                        FilterChip(period == p, onClick = { period = p }, label = { Text(p.label) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BalancePeriod.entries.forEach { p ->
+                            FilterChip(period == p, onClick = { period = p }, label = { Text(p.short) })
+                        }
                     }
                 }
             }
