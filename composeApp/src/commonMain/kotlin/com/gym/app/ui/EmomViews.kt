@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -152,36 +153,39 @@ internal fun EmomBar(emom: Emom, onExtend: (Int) -> Unit, onStop: () -> Unit) {
                 progress = { if (over) 1f else 1f - left.toFloat() / span },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The clock on its own line and big: it's read from the bar, a few steps away.
-                Column(Modifier.weight(1f)) {
+            // The round has the full width, so it fits with larger text too; the clock is big, as it's
+            // read from the bar, a few steps away.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    when {
+                        over -> t("EMOM done!")
+                        round == 0 -> t("Get ready")
+                        flash -> t("Go! Round {0} / {1}", round, emom.rounds)
+                        else -> t("Round {0} / {1}", round, emom.rounds)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        when {
-                            over -> t("EMOM done!")
-                            round == 0 -> t("Get ready")
-                            flash -> t("Go! Round {0} / {1}", round, emom.rounds)
-                            else -> t("Round {0} / {1}", round, emom.rounds)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    if (!over) Text(
-                        if (round == 0) "$secs" else formatInterval(secs),
+                        if (over) "" else if (round == 0) "$secs" else formatInterval(secs),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(emom.exerciseName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Dark on the lit-up bar: the usual teal would vanish into it.
+                    val colors = ButtonDefaults.textButtonColors(
+                        contentColor = if (flash) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    )
+                    if (!over) {
+                        TextButton(onClick = { onExtend(1) }, colors = colors) { Text("+1") }
+                        TextButton(onClick = { onExtend(5) }, colors = colors) { Text("+5") }
+                    }
+                    TextButton(onClick = onStop, colors = colors) { Text(if (over) t("OK") else t("Stop"), maxLines = 1) }
                 }
-                if (!over) {
-                    TextButton(onClick = { onExtend(1) }) { Text("+1") }
-                    TextButton(onClick = { onExtend(5) }) { Text("+5") }
-                }
-                TextButton(onClick = onStop) { Text(if (over) t("OK") else t("Stop")) }
+                Text(emom.exerciseName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
