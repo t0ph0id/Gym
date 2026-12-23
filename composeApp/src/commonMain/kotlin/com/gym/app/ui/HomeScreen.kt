@@ -575,7 +575,11 @@ private fun PairAvatars(vm: GymViewModel) {
 
 @Composable
 private fun HomeTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Tab(selected, onClick = onClick, selectedContentColor = MaterialTheme.colorScheme.primary) {
+    Tab(
+        selected, onClick = onClick,
+        selectedContentColor = MaterialTheme.colorScheme.primary,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
         Text(
             label,
             style = MaterialTheme.typography.titleSmall,

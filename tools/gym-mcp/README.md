@@ -37,3 +37,5 @@ tools/gym-mcp/.venv/bin/python tools/gym-mcp/server.py --try training_balance '{
 
 Settings: `GYM_MCP_KEY` (key path), `GYM_MCP_WRITE_KEY` (write key path), `GYM_PARTNERSHIP` (if there's more than one pair),
 `GYM_MCP_TZ` (default Europe/Zurich).
+
+**Tests:** `.venv/bin/python -m unittest test_writer` (offline; no key used).

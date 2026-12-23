@@ -12,6 +12,7 @@ import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -52,6 +53,17 @@ class GymRepository {
     fun googleEmail(): String = auth.currentUser?.email.orEmpty()
 
     suspend fun signOut() = auth.signOut()
+
+    /**
+     * Whether everything written on this phone has reached the server, waiting up to [timeoutMs].
+     * Firestore sends writes in order, so once this last one (your name, unchanged) is confirmed, so
+     * is everything before it.
+     */
+    suspend fun allSaved(profile: UserProfile, timeoutMs: Long = 10_000): Boolean =
+        withTimeoutOrNull(timeoutMs) {
+            userRef(profile.uid).updateFields { "name" to profile.name }
+            true
+        } ?: false
 
     // ---- profile & pairing ----
 
@@ -424,13 +436,6 @@ class GymRepository {
     suspend fun getLastWeights(pid: String): Map<String, LastWeights> =
         lastWeightsRef(pid).get().documents.associate { it.id to it.data<LastWeights>() }
 
-    /** Replaces these people's remembered weights (worked out from [getLastWeights] just before). */
-    suspend fun saveLastWeights(pid: String, weightsByUid: Map<String, LastWeights>) {
-        val batch = db.batch()
-        for ((uid, weights) in weightsByUid) batch.set(lastWeightsRef(pid).document(uid), weights)
-        batch.commit()
-    }
-
     /** Every progress record of the pair, once (for recalculating a corrected workout). */
     suspend fun getProgress(pid: String): List<ProgressPoint> =
         progressRef(pid).get().documents.map { it.data<ProgressPoint>() }
@@ -483,9 +488,14 @@ class GymRepository {
         )
     }
 
-    /** Deletes the workout with its sets and progress records. */
-    suspend fun deleteWorkout(pid: String, wid: String) {
+    /**
+     * Deletes the workout with its sets and progress records, and replaces the remembered weights in
+     * [weightsByUid] (worked out from [getLastWeights] just before). All in one batch: with no signal a
+     * second write would never be made, leaving the weights rolled back but the workout still there.
+     */
+    suspend fun deleteWorkout(pid: String, wid: String, weightsByUid: Map<String, LastWeights> = emptyMap()) {
         val batch = db.batch()
+        for ((uid, weights) in weightsByUid) batch.set(lastWeightsRef(pid).document(uid), weights)
         val sets = setsRef(pid, wid).get().documents
         // Progress record ids are "<workout>_<person>_<exercise>", so they can be removed without a query.
         sets.map { it.data<WorkoutSet>() }.map { it.uid to it.exerciseId }.distinct().forEach { (uid, exId) ->

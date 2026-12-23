@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gym.app.WorkoutExercise
 import com.gym.app.nowMillis
@@ -155,20 +156,26 @@ internal fun EmomBar(emom: Emom, onExtend: (Int) -> Unit, onStop: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Timer, null)
-                Spacer(Modifier.width(8.dp))
+                // The clock on its own line and big: it's read from the bar, a few steps away.
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
                             over -> t("EMOM done!")
-                            round == 0 -> t("Get ready") + "  $secs"
+                            round == 0 -> t("Get ready")
                             flash -> t("Go! Round {0} / {1}", round, emom.rounds)
-                            else -> t("Round {0} / {1}", round, emom.rounds) + "  " + formatInterval(secs)
+                            else -> t("Round {0} / {1}", round, emom.rounds)
                         },
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
                     )
-                    Text(emom.exerciseName, style = MaterialTheme.typography.labelMedium)
+                    if (!over) Text(
+                        if (round == 0) "$secs" else formatInterval(secs),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Text(emom.exerciseName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!over) {
                     TextButton(onClick = { onExtend(1) }) { Text("+1") }

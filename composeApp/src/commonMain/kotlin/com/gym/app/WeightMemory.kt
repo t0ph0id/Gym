@@ -26,6 +26,9 @@ class WeightMemory(
         return (m.weights.keys + m.last.keys + m.best.keys).filter { "@" in it && versionOf(it) == versionOf(key) }.toSet() + key
     }
 
+    /** What a setup of [name] counts as when looking for a best, see [machineKey]. */
+    private fun machineOf(name: String, setupKey: String): String = machineKey(name, setupKey, links, freeWeight)
+
     /** The same memory with other [links] (just changed, before they're saved and read back). */
     fun relinked(links: Map<String, String>) = WeightMemory(byMember, homeGymId, notesByMember, links, freeWeight)
 
@@ -178,7 +181,8 @@ class WeightMemory(
                 val value = p.bestOrNull() ?: continue
                 // The same machine at another gym counts too.
                 val best = byMember[member]?.best.orEmpty()
-                val previous = sameSetups(member, p.exercise, p.setupKey).mapNotNull { best[it] }.maxOrNull()
+                val machine = machineOf(p.exercise, p.setupKey)
+                val previous = best.filterKeys { "@" in it && machineOf(p.exercise, it) == machine }.values.maxOrNull()
                 if (previous != null && value > previous) prs.getOrPut(member) { mutableListOf() } += p.exercise
                 if (previous == null || value > previous) newBests[p.setupKey] = value
             }
@@ -243,7 +247,9 @@ class WeightMemory(
         val prs = mutableMapOf<String, MutableList<String>>()
         for (p in points) {
             val top = p.bestOrNull() ?: continue
-            val previous = others.filter { it.uid == p.uid && it.setupKey == p.setupKey && it.at < at }.mapNotNull { it.bestOrNull() }.maxOrNull()
+            // The same machine at another gym counts too, as in [finish].
+            val machine = machineOf(p.exercise, p.setupKey)
+            val previous = others.filter { it.uid == p.uid && it.at < at && machineOf(it.exercise, it.setupKey) == machine }.mapNotNull { it.bestOrNull() }.maxOrNull()
             if (previous != null && top > previous) prs.getOrPut(p.uid) { mutableListOf() } += p.exercise
         }
 

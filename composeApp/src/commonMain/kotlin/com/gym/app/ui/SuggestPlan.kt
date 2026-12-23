@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import com.gym.app.FocusGroup
 import com.gym.app.GymViewModel
+import com.gym.app.REST_DAYS
 import com.gym.app.Screen
 import com.gym.app.partnersOf
 import com.gym.app.MuscleLoad
@@ -125,7 +126,7 @@ fun SuggestPlanDialog(vm: GymViewModel, hasHistory: Boolean, onDismiss: () -> Un
                         }
                         if (suggestion.rested.isNotEmpty()) {
                             Text(
-                                "Resting ${planName(suggestion.rested)}: trained in the last 2 workouts.",
+                                "Resting ${planName(suggestion.rested)}: trained in the last $REST_DAYS days.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

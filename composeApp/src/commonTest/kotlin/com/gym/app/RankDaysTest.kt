@@ -38,7 +38,7 @@ class RankDaysTest {
     fun restingDaysGoLastEvenWhenDoneLongAgo() {
         val r = ranked()
         val names = r.map { it.day.name }
-        // Your last two workouts were legs and back, so those days rest, oldest or not.
+        // Legs yesterday and back two days ago, so those days rest, oldest or not.
         assertEquals(setOf("Chest & Triceps", "Shoulders"), names.take(2).toSet())
         assertEquals(setOf("Legs / Shoulders", "Back & Biceps", "Legs & Glutes"), names.drop(2).toSet())
         val legsShouldersDay = r.single { it.day.name == "Legs / Shoulders" }
@@ -66,5 +66,17 @@ class RankDaysTest {
     fun mainMusclesNeedAQuarterOfTheExercises() {
         assertEquals(listOf(Muscle.Back, Muscle.Biceps), mainMuscles(back))
         assertEquals(listOf(Muscle.Chest, Muscle.Triceps), mainMuscles(chest))
+    }
+
+    @Test
+    fun aDeadliftDayRestsAfterDeadlifts() {
+        // Only the lower back was trained, a third of the back, but it's all this day works.
+        val deadlifts = workout("Deadlift EMOM", 40, "Deadlift").copy(finishedAt = now - 1)
+        val rows = workout("Rows", 20, "Seated cable row", "Lat pulldown")
+        val days = listOf(deadlifts, rows)
+        val r = rankDays(yourDays(days, me, now, utc), days.flatMap { points(it) }, listOf(me), now, tz = utc)
+        assertEquals(listOf("Rows", "Deadlift EMOM"), r.map { it.day.name })
+        assertEquals("Back trained today", r.last().reason)
+        assertEquals(emptyList(), r.first().resting, "the lats and upper back are fresh")
     }
 }

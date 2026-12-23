@@ -3,6 +3,7 @@ package com.gym.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.gym.app.t
+import com.gym.app.REST_DAYS
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,8 +165,8 @@ fun MuscleBalanceScreen(vm: GymViewModel, startBoth: Boolean) {
             if (balance.resting.isNotEmpty()) {
                 item {
                     Text(
-                        if (both) "Faded: just trained, in the last 2 workouts of either of you. Suggest a plan leaves these out."
-                        else "Faded: just trained, in the last 2 workouts. Suggest a plan leaves these out.",
+                        if (both) "Faded: trained by either of you in the last $REST_DAYS days. Suggest a plan leaves these out."
+                        else "Faded: trained in the last $REST_DAYS days. Suggest a plan leaves these out.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

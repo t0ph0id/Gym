@@ -206,7 +206,7 @@ def _perf(sets_, at):
     return {"sets": [{"weight": s.get("weight"), "reps": s.get("reps")} for s in sets_], "at": at}
 
 
-def refinish(w, sets, all_progress, memory, home):
+def refinish(w, sets, all_progress, memory, home, links, own_equipment):
     """(memory changes by uid, progress upserts, progress ids to delete, prs): see WeightMemory.refinish."""
     at = w.get("finishedAt")
     if not at:
@@ -222,8 +222,10 @@ def refinish(w, sets, all_progress, memory, home):
         top = best_of(p)
         if top is None:
             continue
-        prev = [best_of(o) for o in others if o.get("uid") == p["uid"] and o.get("setupKey") == p["setupKey"]
-                and o.get("at", 0) < at]
+        # Linked machines and free weights count as one at every gym, as in the app.
+        machine = g.machine_of(p, links, own_equipment, {})[0]
+        prev = [best_of(o) for o in others if o.get("uid") == p["uid"] and o.get("at", 0) < at
+                and g.machine_of(o, links, own_equipment, {})[0] == machine]
         prev = [x for x in prev if x is not None]
         if prev and top > max(prev):
             prs.setdefault(p["uid"], []).append(p["exercise"])
@@ -497,7 +499,8 @@ def save(edit, before_sets, new_workout, dry_run):
     edit.tidy_circuits()
     memory = {d_id: d for d_id, d in g.coll("lastWeights")}
     progress = [p for _, p in g.coll("progress")]
-    mem, points, delete_ids, prs = refinish(w, edit.sets, progress, memory, edit.home)
+    own_equipment = {key(c.get("name")): c.get("equipment") for _, c in g.coll("exercises")}
+    mem, points, delete_ids, prs = refinish(w, edit.sets, progress, memory, edit.home, g.machine_links(), own_equipment)
     old_points = {p["id"]: p for p in progress if p.get("workoutId") == w["id"]}
     upserts = [p for p in points if p["id"] not in old_points or _point_norm(old_points[p["id"]]) != _point_norm(p)]
     before_by_id = {s["id"]: s for s in before_sets}

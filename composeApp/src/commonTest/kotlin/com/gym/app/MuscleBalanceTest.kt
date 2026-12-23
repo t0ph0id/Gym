@@ -55,7 +55,7 @@ class MuscleBalanceTest {
     @Test
     fun restingMatchesSuggest() {
         val b = muscleBalance(history, listOf("chris"), now, BalancePeriod.Eight, tz = utc)!!
-        // Chest was in the last 2 workouts; legs had only quads (1 of 4 parts), so it isn't resting.
+        // Chest was trained in the last 4 days; legs had only quads (1 of 4 parts), so it isn't resting.
         assertEquals(setOf(Muscle.Chest), b.resting)
     }
 

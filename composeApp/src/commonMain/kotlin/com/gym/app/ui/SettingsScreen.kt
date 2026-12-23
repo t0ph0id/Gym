@@ -68,6 +68,7 @@ fun SettingsScreen(vm: GymViewModel) {
     var name by remember(currentName) { mutableStateOf(currentName) }
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    val signingOut by vm.signingOut.collectAsState()
     val partnerUid = partnership?.members?.firstOrNull { it != vm.uid }
 
     Scaffold(
@@ -226,10 +227,10 @@ fun SettingsScreen(vm: GymViewModel) {
             }
 
             HorizontalDivider()
-            OutlinedButton(onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { confirmSignOut = true }, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.Logout, null)
                 Spacer(Modifier.width(8.dp))
-                Text(t("Sign out"))
+                Text(if (signingOut) t("Checking everything is saved…") else t("Sign out"))
             }
         }
     }

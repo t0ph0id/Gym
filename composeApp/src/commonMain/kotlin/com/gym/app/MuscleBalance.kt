@@ -25,7 +25,7 @@ data class MuscleBalance(
     val loads: List<MuscleLoad>,
     /** Per muscle, the period's weeks oldest first (this week last). */
     val weeks: Map<Muscle, List<BalanceWeek>>,
-    /** Muscles resting now: trained in the last [RECENT_WORKOUTS] workouts, as Suggest sees it. */
+    /** Muscles resting now: trained in the last [REST_DAYS] days, as Suggest sees it. */
     val resting: Set<Muscle>,
     /** Finished workouts in the period. */
     val workouts: Int,

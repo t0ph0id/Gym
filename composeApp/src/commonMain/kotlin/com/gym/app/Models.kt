@@ -415,11 +415,18 @@ fun versionOf(setupKey: String): String = setupKey.substringBefore("@")
 private const val ANY_GYM = "@any"
 
 /**
+ * What [setupKey] counts as when sessions are compared: linked setups share their group's key, and a
+ * free-weight exercise has one key at every gym. The one rule for bests, charts and trends.
+ */
+fun machineKey(exercise: String, setupKey: String, links: Map<String, String>, freeWeight: (String) -> Boolean): String =
+    if (freeWeight(exercise)) versionOf(setupKey) + ANY_GYM else linkedSetup(setupKey, links)
+
+/**
  * Progress points with linked setups merged, so charts, trends and bests treat them as one machine.
  * Free-weight exercises ([freeWeight]) are merged across all gyms automatically.
  */
 fun List<ProgressPoint>.withLinks(links: Map<String, String>, freeWeight: (String) -> Boolean = { false }): List<ProgressPoint> = map { p ->
-    val key = if (freeWeight(p.exercise)) versionOf(p.setupKey) + ANY_GYM else linkedSetup(p.setupKey, links)
+    val key = machineKey(p.exercise, p.setupKey, links, freeWeight)
     if (key == p.setupKey) p else p.copy(setupKey = key)
 }
 

@@ -60,7 +60,7 @@ You can also train on your own ("Just me") while staying paired.
     buzzes on time. Allow notifications when asked, the first time a rest starts.
 11. **Your days (Quick start):** once you have history, **Quick start** lists your usual days
     ("Back & Biceps · 13 days ago"), in the order Suggest a plan would pick them, plus **Empty
-    workout**. Days whose muscles are resting (trained in your last 2 workouts within 4 days) go last,
+    workout**. Days whose muscles are resting (at least half of what you'd repeat was trained in the last 4 days) go last,
     faded, saying why ("Legs trained yesterday"); the rest are ordered by how little their main
     muscles were trained over 8 weeks, counted as in Suggest, with "least trained" on the top one,
     then by how long ago they were done. Picking
@@ -119,7 +119,7 @@ You can also train on your own ("Just me") while staying paired.
     up to two main groups (Chest, Back, Legs, Glutes, Shoulders, Arms, Core), which get 4 exercises
     each over all their parts (quads, hamstrings, lats, rear delts…) plus 2 for the partner muscle
     (chest or shoulders + triceps, back + biceps, legs ↔ glutes), which can be left out. Muscles
-    trained in the last 2 workouts rest, with a warning ("You trained Chest 1 day ago"). Exercises
+    trained in the last 4 days rest, with a warning ("You trained Chest 1 day ago"). Exercises
     you already do come first; **Other exercises** rotates them; **Save plan** adds it to Plans.
     **See muscle balance** opens the same numbers as a chart. A group whose main part lags far
     behind (hamstrings under half of quads) counts as only as trained as that part, and its plan

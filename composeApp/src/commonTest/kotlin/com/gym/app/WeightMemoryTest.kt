@@ -296,6 +296,30 @@ class WeightMemoryTest {
         assertEquals(listOf("Leg press"), r.prs[chris]) // 80 beats the earlier 70
     }
 
+    /** Finishing, then correcting without changing anything, must agree on what was a best. */
+    private fun bestsAtFinishAndAfterEdit(name: String, earlierWeight: Double, links: Map<String, String> = emptyMap()): Pair<List<String>, List<String>> {
+        val e = ex(name = name)
+        val w = workout(e).copy(finishedAt = 100)
+        val sets = listOf(set(0, 80.0, done = true))
+        val there = weightKeys(name, other, null).first()
+        val earlier = ProgressPoint(id = "w0_chris_ex1", workoutId = "w0", uid = chris, exercise = name, setupKey = there, at = 50, topWeight = earlierWeight)
+        val m = WeightMemory(mapOf(chris to LastWeights(best = mapOf(there to earlierWeight))), home, links = links, freeWeight = { isFreeWeight(it) })
+        val finished = m.finish(w, sets, 100)
+        val edited = m.refinish(w, sets, finished.progress + earlier)
+        return finished.prs[chris].orEmpty() to edited.prs[chris].orEmpty()
+    }
+
+    @Test
+    fun editingKeepsBestsAgainstOtherGyms() {
+        val links = linkSetup(emptyMap(), "leg press@home", "leg press@oerlikon")
+        // A free weight, and a linked machine, beaten at the other gym: a best both times.
+        assertEquals(listOf("Deadlift") to listOf("Deadlift"), bestsAtFinishAndAfterEdit("Deadlift", 70.0))
+        assertEquals(listOf("Leg press") to listOf("Leg press"), bestsAtFinishAndAfterEdit("Leg press", 70.0, links))
+        // Heavier there before: no best either time. A machine that isn't linked is never compared.
+        assertEquals(emptyList<String>() to emptyList(), bestsAtFinishAndAfterEdit("Deadlift", 90.0))
+        assertEquals(emptyList<String>() to emptyList(), bestsAtFinishAndAfterEdit("Leg press", 70.0))
+    }
+
     @Test
     fun refinishLeavesNewerWorkoutsAlone() {
         val w = workout(ex()).copy(finishedAt = 100)

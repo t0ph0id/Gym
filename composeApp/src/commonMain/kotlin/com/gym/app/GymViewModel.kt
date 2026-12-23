@@ -87,9 +87,20 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
         repo.signInWithGoogle(tokens)
     }
 
+    /** Waiting to hear that everything is saved, before signing out. */
+    val signingOut = MutableStateFlow(false)
+
     fun signOut(googleAuth: GoogleAuth, platform: AppPlatform) {
-        stack.clear(); stack.add(Screen.Home)
-        task {
+        val profile = session.value.profile
+        busyTask {
+            // Signing out clears this phone's copy, and with it any sets not sent yet.
+            signingOut.value = true
+            val saved = try { profile == null || repo.allSaved(profile) } finally { signingOut.value = false }
+            if (!saved) {
+                message.value = t("Not signed out: some changes may not be saved to your account yet. Connect to the internet and try again.")
+                return@busyTask
+            }
+            stack.clear(); stack.add(Screen.Home)
             googleAuth.signOut()
             repo.signOut()
             platform.clearLocalDataAndRestart()
@@ -859,11 +870,9 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
             // A finished one also wrote remembered weights, "Last time" and bests: go back to each
             // setup's previous session (as if this workout had no exercises), then delete it.
             val workout = repo.getWorkout(pid, wid)
-            if (workout?.finishedAt != null) {
-                val r = freshMemory(pid).refinish(workout.copy(exercises = emptyList()), emptyList(), repo.getProgress(pid))
-                if (r.memory.isNotEmpty()) repo.saveLastWeights(pid, r.memory)
-            }
-            repo.deleteWorkout(pid, wid)
+            val weights = if (workout?.finishedAt == null) emptyMap()
+            else freshMemory(pid).refinish(workout.copy(exercises = emptyList()), emptyList(), repo.getProgress(pid)).memory
+            repo.deleteWorkout(pid, wid, weights)
         }
         back()
     }

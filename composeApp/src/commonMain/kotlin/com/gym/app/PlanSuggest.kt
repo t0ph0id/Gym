@@ -6,7 +6,7 @@ import kotlinx.datetime.TimeZone
  * "Suggest a plan": a plan built around the muscles you've trained least lately. Plain rules, no
  * AI: count each person's finished sets per muscle over the last few weeks (from ProgressPoints;
  * for both of you, whoever trained each muscle least), take the least trained muscles, and pick exercises for them, ones you already do first.
- * Muscles from the last couple of workouts are rested, so it doesn't suggest them again straight away.
+ * Muscles trained in the last [REST_DAYS] days rest, so it doesn't suggest them again straight away.
  *
  * Legs, back and shoulders are split into finer targets (quads, hamstrings, …): a plan for legs goes
  * for the least trained of them, and only the targets you just trained rest. A group whose main part
@@ -135,13 +135,13 @@ data class PlanSuggestion(
     val days: Int,
     /** Finished workouts in the period that the sets came from. */
     val workouts: Int,
-    /** Muscles left out because they were trained in the last [RECENT_WORKOUTS] workouts. */
+    /** Muscles left out because they were trained in the last [REST_DAYS] days. */
     val rested: List<Muscle> = emptyList(),
-    /** Targets trained in the last [RECENT_WORKOUTS] workouts (resting, unless nothing else is left). */
+    /** Targets trained in the last [REST_DAYS] days (resting, unless nothing else is left). */
     val recent: Set<Target> = emptySet(),
     /** What each plan exercise (by its id) is for. */
     val targets: Map<String, Target> = emptyMap(),
-    /** Muscles you picked with a part trained in the last [RECENT_WORKOUTS] workouts: days since. */
+    /** Muscles you picked with a part trained in the last [REST_DAYS] days: days since. */
     val justTrained: Map<Muscle, Int> = emptyMap(),
 )
 
@@ -173,10 +173,7 @@ fun partnersOf(main: Collection<Muscle>): List<Muscle> =
 const val MAIN_EXERCISES = 4
 const val PARTNER_EXERCISES = 2
 
-/** Muscles from this many latest workouts get a rest... */
-const val RECENT_WORKOUTS = 2
-
-/** ...if those workouts were within this many days. */
+/** Whatever was trained within this many days gets a rest, however many workouts ago that was. */
 const val REST_DAYS = 4
 
 /** The muscle an exercise is filed under: built-in catalogue first, then your own exercises. */
@@ -233,23 +230,18 @@ fun targetOf(name: String, muscle: Muscle?): Target? {
 }
 
 /**
- * Targets worked in the last [count] workouts of [members] that finished within [withinDays] of
- * [now]. Either partner's workouts count, so "Both of us" rests what either of you just trained.
+ * Targets worked in the workouts of [members] that finished within [withinDays] of [now]. Either
+ * partner's workouts count, so "Both of us" rests what either of you just trained.
  */
 fun recentTargets(
     points: List<ProgressPoint>,
     members: List<String>,
     now: Long,
     own: Map<String, Muscle> = emptyMap(),
-    count: Int = RECENT_WORKOUTS,
     withinDays: Int = REST_DAYS,
-): Set<Target> {
-    val mine = points.filter { it.uid in members && it.sets > 0 }
-    val recent = mine.groupBy { it.workoutId }.mapValues { (_, p) -> p.maxOf { it.at } }
-        .entries.sortedByDescending { it.value }.take(count)
-        .filter { it.value >= now - withinDays * 86_400_000L }.map { it.key }.toSet()
-    return mine.filter { it.workoutId in recent }.mapNotNull { targetOf(it.exercise, own) }.toSet()
-}
+): Set<Target> = points
+    .filter { it.uid in members && it.sets > 0 && it.at >= now - withinDays * 86_400_000L }
+    .mapNotNull { targetOf(it.exercise, own) }.toSet()
 
 /** A muscle rests when at least half its targets were just trained (all of it, for a single one). */
 fun resting(muscle: Muscle, recent: Set<Target>): Boolean {

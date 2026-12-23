@@ -120,6 +120,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "A backup file of your plans, workouts, weights and progress, to save in Files or Drive" to
         "Una copia de tus planes, entrenamientos, pesos y progreso, para guardar en Archivos o Drive",
     "Sign out" to "Cerrar sesión",
+    "Checking everything is saved…" to "Comprobando que todo esté guardado…",
     "Sign out?" to "¿Cerrar sesión?",
     "Workout data stored on this phone is cleared and the app restarts. Everything is still saved in your account." to
         "Se borran los datos guardados en este móvil y la app se reinicia. Todo sigue guardado en tu cuenta.",
@@ -166,6 +167,8 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Both" to "Ambos",
     "Least trained: {0}" to "Menos entrenado: {0}",
     "{0} behind" to "Atrasado: {0}",
+    "Not signed out: some changes may not be saved to your account yet. Connect to the internet and try again." to
+        "No se ha cerrado la sesión: puede que algunos cambios aún no estén guardados en tu cuenta. Conéctate a internet e inténtalo de nuevo.",
     "Deadlifts" to "Peso muerto",
     "Calves" to "Gemelos",
     "Hamstrings" to "Isquiotibiales",

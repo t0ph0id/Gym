@@ -128,13 +128,13 @@ class PlanSuggestTest {
     }
 
     @Test
-    fun restsMusclesFromTheLastTwoWorkouts() {
+    fun restsMusclesTrainedInTheLastFewDays() {
         // Yesterday glutes and core, the day before biceps: all three were the gaps.
         val pts = history + point("chris", "Hip thrust", 3, 0, "today") + point("chris", "Crunch", 3, 0, "today")
         val s = suggestPlan(pts, listOf("chris"), now, makeId = ::id)!!
         assertTrue(Muscle.Glutes !in s.focus && Muscle.Core !in s.focus, "${s.focus}")
         assertEquals(Muscle.Biceps, s.focus.first())
-        // The older of the last two workouts (chest, shoulders, triceps yesterday) rests too.
+        // Yesterday's chest, shoulders and triceps rest too.
         assertTrue(Muscle.Chest !in s.focus)
         assertTrue(Muscle.Glutes in s.rested && Muscle.Core in s.rested)
         assertEquals(3, s.focus.size)
@@ -189,6 +189,18 @@ class PlanSuggestTest {
     }
 
     @Test
+    fun restGoesByDaysNotByHowManyWorkoutsSince() {
+        // Back two days ago, then two more workouts: it still rests.
+        val pts = listOf(
+            point("chris", "Lat pulldown", 3, 2, "a"), point("chris", "Seated cable row", 3, 2, "a"),
+            point("chris", "Leg press", 3, 1, "b"), point("chris", "Deadlift", 3, 0, "c"),
+        )
+        val recent = recentTargets(pts, listOf("chris"), now)
+        assertEquals(setOf(Target.Lats, Target.UpperBack, Target.Quads, Target.LowerBack), recent)
+        assertTrue(resting(Muscle.Back, recent))
+    }
+
+    @Test
     fun partnersRecentWorkoutsRestToo() {
         val pts = history + point("tester", "Hip thrust", 3, 0, "today")
         assertTrue(Target.Glutes in recentTargets(pts, listOf("chris", "tester"), now))
@@ -197,7 +209,7 @@ class PlanSuggestTest {
 
     @Test
     fun topsUpFromRestedMusclesWhenTooFewAreLeft() {
-        // Chest, triceps, biceps, glutes and core were all trained in the last two workouts.
+        // Chest, triceps, biceps, glutes and core were all trained today or yesterday.
         val pts = listOf(
             point("chris", "Hip thrust", 3, 1, "a"), point("chris", "Crunch", 3, 1, "a"),
             point("chris", "Chest press machine", 3, 0, "b"), point("chris", "Triceps pushdown", 3, 0, "b"),

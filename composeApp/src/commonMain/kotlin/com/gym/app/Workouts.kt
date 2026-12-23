@@ -102,7 +102,7 @@ fun missingOnTick(set: WorkoutSet, theirSets: List<WorkoutSet>, bodyweight: Bool
 
 /**
  * A day as Quick start shows it: the [muscles] it mainly works (from the last time), those still
- * [resting] (trained in your last couple of workouts, as in Suggest a plan), how much they [need]
+ * [resting] (see [restingFor]; trained in the last [REST_DAYS] days), how much they [need]
  * (sets in the last 8 weeks, as Suggest counts them; lower = more needed), and a short [reason].
  */
 data class RankedDay(
@@ -120,6 +120,19 @@ fun mainMuscles(workout: Workout, own: Map<String, Muscle> = emptyMap()): List<M
     return counts.entries.filter { it.value * 4 >= regions.size }
         .sortedWith(compareByDescending<Map.Entry<Muscle, Int>> { it.value }.thenBy { PLANNED_MUSCLES.indexOf(it.key) })
         .map { it.key }
+}
+
+/** The part of [muscle] each of [workout]'s exercises for it works. */
+private fun partsOf(workout: Workout, muscle: Muscle, own: Map<String, Muscle>): List<Target> =
+    workout.exercises.mapNotNull { targetOf(it.name, own) }.filter { it.region == muscle }
+
+/**
+ * Whether [muscle] still rests as far as repeating [workout] goes: at least half its exercises for
+ * it work a part in [recent]. So deadlifts rest after deadlifts, though the rest of the back is fresh.
+ */
+fun restingFor(workout: Workout, muscle: Muscle, recent: Set<Target>, own: Map<String, Muscle> = emptyMap()): Boolean {
+    val parts = partsOf(workout, muscle, own)
+    return parts.isNotEmpty() && parts.count { it in recent } * 2 >= parts.size
 }
 
 /**
@@ -141,10 +154,12 @@ fun rankDays(
     val today = localDate(now, tz)
     val ranked = days.map { d ->
         val muscles = mainMuscles(d.last, own)
-        val resting = muscles.filter { resting(it, recent) }
+        val resting = muscles.filter { restingFor(d.last, it, recent, own) }
         val need = muscles.map { loads[it]?.need ?: 0.0 }.average().takeUnless { it.isNaN() } ?: Double.MAX_VALUE
         val reason = resting.firstOrNull()?.let { m ->
-            val ago = loads[m]?.lastAt?.let { localDate(it, tz).daysUntil(today) }
+            // When the parts this day works were last trained, not just any part of the muscle.
+            val parts = partsOf(d.last, m, own)
+            val ago = loads[m]?.targets?.filter { it.target in parts && it.target in recent }?.mapNotNull { it.lastAt }?.maxOrNull()?.let { localDate(it, tz).daysUntil(today) }
             ago?.let { t("{0} trained {1}", muscleName(m), daysAgoLabel(it)) } ?: t("{0} resting", muscleName(m))
         }
         RankedDay(d, muscles, resting, need, reason)
