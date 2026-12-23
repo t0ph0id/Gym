@@ -71,14 +71,43 @@ def ms(dt):
 
 
 def score(p):
-    return (p.get("topWeight") or 0, p.get("topReps") or 0)
+    """What decides up or down since last time: weight then reps; for a hold, seconds then weight."""
+    w, r = p.get("topWeight") or 0, p.get("topReps") or 0
+    return (r, w) if p.get("hold") else (w, r)
+
+
+def month_start_ms():
+    return ms(datetime.now(gym.TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0))
+
+
+def personal_bests(points):
+    """Ids of the sessions that beat every earlier one by that person on the same setup, with linked
+    machines and free weights merged: heavier (longer for a hold), and a first session doesn't count.
+    As personalBests in the app's ProgressOverview.kt."""
+    links, g = gym.machine_links(), gym.gyms()
+    own_eq = {gym.key(c.get("name")): c.get("equipment") for _, c in gym.coll("exercises")}
+    top, bests = {}, set()
+    for p in sorted(points, key=lambda p: p.get("at") or 0):
+        k = (p.get("uid"), gym.machine_of(p, links, own_eq, g)[0])
+        v = score(p)[0]
+        if k in top and v > top[k]:
+            bests.add(p.get("id"))
+        top[k] = max(top.get(k, v), v)
+    return bests
+
+
+def bests_this_month(points):
+    """How many exercises had a new best this month, as the app's Progress tab counts them: each grip,
+    one side and hold on its own, and once however often it improved."""
+    bests, start = personal_bests(points), month_start_ms()
+    return len({(p.get("exerciseKey"), gym.key(p.get("grip")), bool(p.get("isometric")), bool(p.get("hold")))
+                for p in points if p.get("id") in bests and (p.get("at") or 0) >= start})
 
 
 def summary(person, days):
     uid = gym.person_uid(person)
     now = datetime.now(gym.TZ)
     since = ms(now - timedelta(days=days))
-    month_start = ms(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0))
     customs, own_also = gym.custom_muscles(), gym.custom_also()
     points = [p for _, p in gym.coll("progress") if (not uid or p.get("uid") == uid) and p.get("sets", 0) > 0]
 
@@ -120,8 +149,8 @@ def summary(person, days):
         "parts": [t for t, r in gym.TARGET_REGION.items() if r == m],
     } for m in gym.MUSCLES if m not in ("FullBody", "Other") or regions[m]["sets"]]
 
-    # Workouts: count, training days for the calendar, this month's bests.
-    workouts, cal, bests_month = 0, defaultdict(float), 0
+    # Workouts: count, training days for the calendar.
+    workouts, cal = 0, defaultdict(float)
     last = None
     for wid, w in gym.finished_workouts():
         if uid and not gym.includes(w, uid):
@@ -130,8 +159,6 @@ def summary(person, days):
         last = last or {"id": wid, "name": w.get("name"), "date": gym.stamp(s)}
         if s >= since:
             workouts += 1
-        if s >= month_start:
-            bests_month += sum(len(ex or []) for u, ex in (w.get("prs") or {}).items() if not uid or u == uid)
     cal_from = ms(now - timedelta(days=7 * 12))
     for p in points:
         if p.get("at", 0) >= cal_from:
@@ -150,7 +177,7 @@ def summary(person, days):
         "per_week": round(workouts / weeks, 1),
         "sets": gym.num(sets_total),
         "volume_kg": round(volume),
-        "bests_month": bests_month,
+        "bests_month": bests_this_month(points),
         "last_workout": last,
         "parts": part_list,
         "regions": region_list,
@@ -166,6 +193,7 @@ def progress(person):
     links = gym.machine_links()
     own_eq = {gym.key(c.get("name")): c.get("equipment") for _, c in gym.coll("exercises")}
     rows = {}
+    bests = personal_bests([p for _, p in gym.coll("progress")])
     for _, p in gym.coll("progress"):
         if uid and p.get("uid") != uid:
             continue
@@ -184,8 +212,9 @@ def progress(person):
             "at": p.get("at"), "date": gym.day(p.get("at")), "person": gym.name_of(p.get("uid")),
             "weight": p.get("topWeight"), "reps": p.get("topReps"), "sets": p.get("sets"),
             "volume": round(p.get("volume", 0)), "grip": p.get("grip"), "workout": p.get("workoutId"),
+            "best": p.get("id") in bests, "score": score(p),
         })
-    month_start = ms(datetime.now(gym.TZ).replace(day=1, hour=0, minute=0, second=0, microsecond=0))
+    month_start = month_start_ms()
     out = []
     for r in rows.values():
         r["points"].sort(key=lambda x: x["at"] or 0)
@@ -195,13 +224,12 @@ def progress(person):
         trend = {}
         for who, pts in by_person.items():
             latest, prev = pts[-1], pts[-2] if len(pts) > 1 else None
-            s_l = (latest["weight"] or 0, latest["reps"] or 0)
-            best_before = max(((x["weight"] or 0, x["reps"] or 0) for x in pts[:-1]), default=None)
             trend[who] = {
                 "latest": latest, "count": len(pts),
-                "change": None if not prev else ("up" if s_l > (prev["weight"] or 0, prev["reps"] or 0)
-                                                 else "down" if s_l < (prev["weight"] or 0, prev["reps"] or 0) else "same"),
-                "best": best_before is not None and s_l > best_before,
+                "change": None if not prev else ("up" if latest["score"] > prev["score"]
+                                                 else "down" if latest["score"] < prev["score"] else "same"),
+                "best": latest["best"],
+                "best_this_month": any(x["best"] and x["at"] >= month_start for x in pts),
                 "new_this_month": pts[0]["at"] >= month_start,
                 "this_month": latest["at"] >= month_start,
             }

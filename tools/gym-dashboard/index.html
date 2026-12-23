@@ -141,6 +141,20 @@
     .prog { grid-template-columns: 1fr; }
     .kpis { grid-template-columns: repeat(3, 1fr); }
   }
+  /* Side by side there'd be no room left for the balance bars. */
+  @media (max-width: 1050px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  /* A narrow pane: each bar goes on its own line under the muscle's name, with its numbers beside it. */
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bodies figure { flex: 0 1 auto; min-width: 0; }
+    .bodies svg { width: 100%; height: auto; max-height: 330px; }
+    .bal { grid-template-columns: minmax(0, 1fr) 40px 78px; gap: 2px 8px; }
+    .bal .head:first-child { display: none; }
+    .bal .name { grid-column: 1 / -1; margin-top: 6px; }
+    .bal .name.part { margin-top: 2px; }
+    .bal .track { grid-column: 1; }
+    .cal-grid, .cal-days { gap: 2px; }
+  }
 </style>
 </head>
 <body>
@@ -287,7 +301,7 @@ function renderKpis() {
     ["Workouts", s.workouts, `${s.per_week} per week, last ${wk} weeks`],
     ["Working sets", s.sets, `${(s.sets / weeks).toFixed(0)} per week`],
     ["Volume lifted", volText(s.volume_kg), `weight × reps, last ${wk} weeks`],
-    ["Personal bests", s.bests_month, `this month`],
+    ["Personal bests", s.bests_month, `exercises improved this month`],
   ];
   $("#kpis").innerHTML = tiles.map(([l, v, n]) =>
     `<div class="card kpi"><div class="label">${l}</div><div class="value">${esc(v)}</div><div class="note">${esc(n)}</div></div>`).join("") +
@@ -455,7 +469,7 @@ function rowMatches(r) {
   if (q && !(`${r.exercise} ${r.setup}`.toLowerCase().includes(q))) return false;
   if (state.part && r.part !== state.part && !(state.part === r.muscle)) return false;
   const ts = whoFor(r).map(p => r.trend[p]);
-  if (state.filter === "best") return ts.some(t => t.best && t.this_month);
+  if (state.filter === "best") return ts.some(t => t.best_this_month);
   if (state.filter === "up") return ts.some(t => t.change === "up" && t.this_month);
   if (state.filter === "new") return ts.some(t => t.new_this_month);
   if (state.filter === "stale") return ts.every(t => !t.this_month);
