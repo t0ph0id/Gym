@@ -465,7 +465,7 @@ private fun WatchFigures(vm: GymViewModel, workout: Workout, member: String, acc
                 val range = visitRange(workout.startedAt, end, sessions, margin)
                 val found = platform.healthStats(range.first, range.last)
                 if (found == null || found.isEmpty) note = t("Nothing from your watch yet. It can take a few minutes to sync.")
-                else vm.saveWorkoutHealth(workout, found)
+                else vm.edits.saveWorkoutHealth(workout, found)
             }
             busy = false
         }

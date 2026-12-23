@@ -173,7 +173,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             val sessions = platform.healthSessions(w.startedAt - 3 * 60 * 60_000L, to, ask = false)
             if (sessions != null) {
                 val m = matchCardio(w, vm.sets(workoutId).first(), sessions, now, vm.dismissedCardio)
-                if (m.fills.isNotEmpty()) vm.fillCardio(w, m.fills)
+                if (m.fills.isNotEmpty()) vm.edits.fillCardio(w, m.fills)
                 cardioExtras = m.extras
             }
             if (w.finishedAt != null && now - w.finishedAt > 90 * 60_000L) break
@@ -185,7 +185,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
     Scaffold(
         bottomBar = {
             val emom = emomRunning?.takeIf { it.workoutId == workout?.id }
-            if (emom != null) EmomBar(emom, onExtend = { by -> workout?.let { vm.extendEmom(it, sets, by) } }, onStop = { vm.emom.stop() })
+            if (emom != null) EmomBar(emom, onExtend = { by -> workout?.let { vm.edits.extendEmom(it, sets, by) } }, onStop = { vm.emom.stop() })
             else restEndsAt?.let { end -> RestBar(end, onAdjust = vm.rest::adjust, onSkip = { vm.rest.stop() }) }
         },
         topBar = {
@@ -228,7 +228,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                                 if (active && outsider != null && workout.includes(vm.uid)) DropdownMenuItem(
                                     text = { Text(t("Add {0}", vm.nameOf(outsider))) },
                                     leadingIcon = { Icon(Icons.Default.PersonAdd, null) },
-                                    onClick = { menuOpen = false; vm.joinWorkout(workout, outsider) },
+                                    onClick = { menuOpen = false; vm.edits.joinWorkout(workout, outsider) },
                                 )
                                 if (!active) DropdownMenuItem(
                                     text = { Text(t("Repeat this workout")) },
@@ -298,7 +298,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 if (active && !workout.includes(vm.uid)) {
                     // Your partner's "Just me" workout: you can watch, or join in.
                     item {
-                        JoinBanner(vm.nameOf(workout.people.first())) { vm.joinWorkout(workout) }
+                        JoinBanner(vm.nameOf(workout.people.first())) { vm.edits.joinWorkout(workout) }
                     }
                 }
                 if (!active) {
@@ -308,7 +308,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     item(key = "cardioExtras") {
                         CardioSuggestions(
                             cardioExtras,
-                            onAdd = { vm.addCardio(workout, it); cardioExtras = cardioExtras - it },
+                            onAdd = { vm.edits.addCardio(workout, it); cardioExtras = cardioExtras - it },
                             onDismiss = { vm.dismissedCardio += it.session.start; cardioExtras = cardioExtras - it },
                         )
                     }
@@ -320,7 +320,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     item(key = "warmUp") { CircuitSummary(t("Warm-up"), workout.warmUp) }
                 } else if (!workout.warmUp.isEmpty) {
                     item(key = "warmUp") {
-                        CircuitEditor(t("Warm-up"), t("No moves left."), workout.warmUp, onChange = { vm.updateCircuit(workout, true, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
+                        CircuitEditor(t("Warm-up"), t("No moves left."), workout.warmUp, onChange = { vm.edits.updateCircuit(workout, true, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = true
                         }
                     }
@@ -409,7 +409,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                     item(key = "mobility") { CircuitSummary(t("Cool-down"), workout.mobility) }
                 } else if (!workout.mobility.isEmpty) {
                     item(key = "mobility") {
-                        CircuitEditor(t("Cool-down"), t("No moves left."), workout.mobility, onChange = { vm.updateCircuit(workout, false, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
+                        CircuitEditor(t("Cool-down"), t("No moves left."), workout.mobility, onChange = { vm.edits.updateCircuit(workout, false, it) }, healthWindow = healthWindow, healthUid = vm.uid) {
                             addingCircuit = false
                         }
                     }
@@ -477,7 +477,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { renaming = false; vm.renameWorkout(workout, name.text) }, enabled = name.text.isNotBlank()) {
+                TextButton(onClick = { renaming = false; vm.edits.renameWorkout(workout, name.text) }, enabled = name.text.isNotBlank()) {
                     Text(t("Save"))
                 }
             },
@@ -491,7 +491,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             title = t("Where was this workout?"),
             confirmLabel = t("Save"),
             onDismiss = { choosingGym = false },
-            onChoose = { choosingGym = false; vm.changeWorkoutGym(workout, sets, it) },
+            onChoose = { choosingGym = false; vm.edits.changeWorkoutGym(workout, sets, it) },
         )
     }
     val circuitTarget = addingCircuit
@@ -505,7 +505,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             onDismiss = { addingCircuit = null },
             onAdd = { names ->
                 addingCircuit = null
-                vm.updateCircuit(workout, circuitTarget, current.copy(exercises = current.exercises + names))
+                vm.edits.updateCircuit(workout, circuitTarget, current.copy(exercises = current.exercises + names))
             },
         )
     }
@@ -519,7 +519,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
             onDismiss = { addingExercise = false },
             onAdd = { names ->
                 addingExercise = false
-                vm.addExercises(workout, names)
+                vm.edits.addExercises(workout, names)
             },
             setups = PickerSetups(
                 of = { pastSetups(points, it, gymId, vm.uid) },
@@ -527,7 +527,7 @@ fun WorkoutScreen(vm: GymViewModel, workoutId: String) {
                 gymName = { g -> if (g == gymId) null else vm.gymName(g) },
                 onAdd = { names, chosen ->
                     addingExercise = false
-                    vm.addExercises(workout, names, chosen)
+                    vm.edits.addExercises(workout, names, chosen)
                 },
             ),
         )

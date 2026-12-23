@@ -166,7 +166,7 @@ fun HomeScreen(vm: GymViewModel) {
                 item {
                     val who = vm.nameOf(partnerSolo.people.first())
                     ActiveWorkoutCard(partnerSolo, t("{0} is training", who), actionLabel = t("Join"), onAction = {
-                        vm.joinWorkout(partnerSolo)
+                        vm.edits.joinWorkout(partnerSolo)
                         vm.navigate(Screen.Workout(partnerSolo.id))
                     }) { vm.navigate(Screen.Workout(partnerSolo.id)) }
                 }
