@@ -8,6 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -584,13 +589,32 @@ private fun ActionTile(
 @Composable
 private fun PairAvatars(vm: GymViewModel) {
     val members = vm.members()
-    // Tapping the pair is the Easter egg (no ripple, so nothing gives it away).
-    val tap = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { vm.sixtyNine = true }
+    // The other Easter egg: a tap turns your initials into 6 and 9, and another turns them back (no
+    // ripple, so nothing gives it away). They stay that way on this phone, also after a restart.
+    val platform = com.gym.app.LocalAppPlatform.current
+    var numbers by remember { mutableStateOf(platform.loadSetting(SIX_NINE_SETTING) == "true") }
+    val turn by animateFloatAsState(if (numbers) 1f else 0f, tween(600))
+    val tap = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) {
+        numbers = !numbers
+        platform.saveSetting(SIX_NINE_SETTING, numbers.toString())
+    }
+    // Each circle spins once, growing a little and shrinking back; what's in it changes halfway.
+    val spin = Modifier.graphicsLayer {
+        rotationZ = turn * 360f
+        val size = 1f + 0.25f * sin(turn * PI.toFloat())
+        scaleX = size
+        scaleY = size
+    }
+    val swapped = turn > 0.5f
     Box(tap.padding(end = 4.dp).height(48.dp).width(54.dp), contentAlignment = Alignment.CenterStart) {
-        Avatar(vm.nameOf(members[0]), MaterialTheme.colorScheme.primary, size = 32)
-        members.getOrNull(1)?.let { Box(Modifier.offset(x = 22.dp)) { Avatar(vm.nameOf(it), MaterialTheme.colorScheme.tertiary, size = 32) } }
+        Box(spin) { Avatar(if (swapped) "6" else vm.nameOf(members[0]), MaterialTheme.colorScheme.primary, size = 32) }
+        members.getOrNull(1)?.let {
+            Box(Modifier.offset(x = 22.dp).then(spin)) { Avatar(if (swapped) "9" else vm.nameOf(it), MaterialTheme.colorScheme.tertiary, size = 32) }
+        }
     }
 }
+
+private const val SIX_NINE_SETTING = "sixNine"
 
 /**
  * A Home tab with less side padding than the default, so all four names stay on one line even with

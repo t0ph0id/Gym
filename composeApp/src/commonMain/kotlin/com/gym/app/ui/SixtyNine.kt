@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The Easter egg: the "Sixty nine" logo over the whole screen for a moment, with "nine" turning
+ * The Easter egg when you start a workout together: the "Sixty nine" logo over the whole screen for a moment, with "nine" turning
  * upside down into its place above the x. A tap closes it sooner.
  */
 @Composable
