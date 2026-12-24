@@ -6,6 +6,8 @@ import com.gym.app.yourDays
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -582,7 +584,9 @@ private fun ActionTile(
 @Composable
 private fun PairAvatars(vm: GymViewModel) {
     val members = vm.members()
-    Box(Modifier.padding(end = 4.dp).width(54.dp)) {
+    // Tapping the pair is the Easter egg (no ripple, so nothing gives it away).
+    val tap = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { vm.sixtyNine = true }
+    Box(tap.padding(end = 4.dp).height(48.dp).width(54.dp), contentAlignment = Alignment.CenterStart) {
         Avatar(vm.nameOf(members[0]), MaterialTheme.colorScheme.primary, size = 32)
         members.getOrNull(1)?.let { Box(Modifier.offset(x = 22.dp)) { Avatar(vm.nameOf(it), MaterialTheme.colorScheme.tertiary, size = 32) } }
     }

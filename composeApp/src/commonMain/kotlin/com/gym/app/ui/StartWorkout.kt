@@ -99,7 +99,13 @@ private fun StartDialog(vm: GymViewModel, gyms: List<GymLocation>, request: Star
                 }
             }
         },
-        confirmButton = { Button(onClick = { onDismiss(); request.go(gymId, solo && vm.hasPartner()) }) { Text(t("Start")) } },
+        confirmButton = {
+            Button(onClick = {
+                onDismiss()
+                if (!solo && vm.hasPartner()) vm.sixtyNine = true
+                request.go(gymId, solo && vm.hasPartner())
+            }) { Text(t("Start")) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }

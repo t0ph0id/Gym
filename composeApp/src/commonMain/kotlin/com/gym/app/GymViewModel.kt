@@ -204,6 +204,9 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
 
     fun hasPartner(): Boolean = members().size > 1
 
+    /** The Sixty nine logo is showing (the Easter egg). */
+    var sixtyNine by mutableStateOf(false)
+
     /** Who [solo] leaves in a new workout: just me, or empty = both of us. */
     private fun peopleFor(solo: Boolean): List<String> = if (solo && hasPartner()) listOf(uid) else emptyList()
 

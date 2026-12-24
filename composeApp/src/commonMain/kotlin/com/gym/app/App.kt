@@ -43,6 +43,7 @@ import com.gym.app.ui.ProgressScreen
 import com.gym.app.ui.MuscleBalanceScreen
 import com.gym.app.ui.SettingsScreen
 import com.gym.app.ui.SignInScreen
+import com.gym.app.ui.SixtyNineSplash
 import com.gym.app.ui.WorkoutScreen
 import kotlinx.coroutines.delay
 
@@ -165,6 +166,7 @@ private fun Root(vm: GymViewModel) {
             snackbar,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (restBarShowing) 64.dp else 0.dp),
         )
+        if (vm.sixtyNine) SixtyNineSplash { vm.sixtyNine = false }
     }
     }
 }
