@@ -48,4 +48,31 @@ class LinkPreviewTest {
         val p = parseLinkPreview("""<meta name="twitter:image" content="//cdn.site.com/a.jpg">""", "https://site.com/r")
         assertEquals("https://cdn.site.com/a.jpg", p.imageUrl)
     }
+
+    @Test
+    fun readsIngredientsNestedInJson() {
+        val html = """
+            <script type="application/ld+json">{"@type":"WebSite","name":"Food"}</script>
+            <script type="application/ld+json" class="x">
+            {"@graph":[{"@type":"Article"},{"@type":["Recipe"],"recipeIngredient":["200 g  lentils","&amp;frac12; tsp salt &amp; pepper","<b>1</b> onion",""]}]}
+            </script>
+        """.trimIndent()
+        assertEquals(listOf("200 g lentils", "½ tsp salt & pepper", "1 onion"), parseIngredients(html))
+    }
+
+    @Test
+    fun readsIngredientsMarkedUpInHtml() {
+        val html = """<ul><li itemprop="recipeIngredient"><span>2</span> eggs</li><li class="a" itemprop='ingredients'>100 ml milk</li></ul>"""
+        assertEquals(listOf("2 eggs", "100 ml milk"), parseIngredients(html))
+    }
+
+    @Test
+    fun noIngredientsWhenThePageListsNone() {
+        assertEquals(emptyList(), parseIngredients("<html><p>Ingredients: see video</p></html>"))
+        // A broken block doesn't stop a good one from being read.
+        assertEquals(
+            listOf("1 egg"),
+            parseIngredients("""<script type="application/ld+json">{oops</script><script type="application/ld+json">[{"recipeIngredient":"1 egg"}]</script>"""),
+        )
+    }
 }

@@ -4,6 +4,7 @@ import com.gym.app.KIND_RECIPE
 import com.gym.app.KIND_WARM_UP
 import com.gym.app.Recipe
 import com.gym.app.UndoNotice
+import com.gym.app.fetchIngredients
 import com.gym.app.fetchLinkPreview
 import com.gym.app.firstUrl
 import com.gym.app.newId
@@ -11,8 +12,10 @@ import com.gym.app.nowMillis
 import com.gym.app.siteOf
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Recipe links you share as a pair: added from the share sheet or pasted, previews filled in automatically. */
 class Recipes internal constructor(
@@ -70,6 +73,30 @@ class Recipes internal constructor(
                     site = preview.site ?: recipe.site,
                     imageUrl = preview.imageUrl ?: recipe.imageUrl,
                 )
+            }
+        }
+    }
+
+    /** The recipe whose ingredients are being read from its page (its id), for the button's spinner. */
+    val readingIngredients = MutableStateFlow<String?>(null)
+
+    /** Reads the ingredients from the recipe's page and hands them to [copy], one per line. Says what happened in the snackbar. */
+    fun copyIngredients(recipe: Recipe, copy: (String) -> Unit) {
+        if (readingIngredients.value != null) return
+        readingIngredients.value = recipe.id
+        ctx.scope.launch {
+            try {
+                val found = withContext(Dispatchers.Default) { fetchIngredients(http, recipe.url) }
+                ctx.message.value = when {
+                    found == null -> "Couldn't load the page. Try again, or tap the recipe to open it"
+                    found.isEmpty() -> "No ingredients list found. Tap the recipe to open it"
+                    else -> {
+                        copy(found.joinToString("\n"))
+                        if (found.size == 1) "Copied 1 ingredient" else "Copied ${found.size} ingredients"
+                    }
+                }
+            } finally {
+                readingIngredients.value = null
             }
         }
     }

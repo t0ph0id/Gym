@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
@@ -70,7 +72,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -128,8 +132,12 @@ fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, all: List<Recipe>)
     }
     if (shown.isEmpty()) item(key = "recipes-none") { EmptyState("No matches", "Try another search or filter.") }
     items(shown, key = { "recipe-" + it.id }) { r ->
+        val clipboard = LocalClipboardManager.current
+        val reading by vm.recipes.readingIngredients.collectAsState()
         RecipeCard(
             r,
+            copying = reading == r.id,
+            onCopyIngredients = { vm.recipes.copyIngredients(r) { clipboard.setText(AnnotatedString(it)) } },
             addedBy = vm.nameOf(r.addedBy),
             onFavourite = { vm.recipes.toggleFavourite(r) },
             onEdit = { ui.editing = r },
@@ -236,6 +244,8 @@ fun RecipesDialogs(vm: GymViewModel, ui: RecipesUi, recipes: List<Recipe>) {
 @Composable
 private fun RecipeCard(
     r: Recipe,
+    copying: Boolean,
+    onCopyIngredients: () -> Unit,
     addedBy: String,
     onFavourite: () -> Unit,
     onEdit: () -> Unit,
@@ -259,38 +269,47 @@ private fun RecipeCard(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(r.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${r.site} · $addedBy · ${formatDateTime(r.addedAt).substringBefore(",")}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (r.note.isNotBlank()) {
-                    Text(r.note, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            // The title beside the star, and the details beside the other buttons: two 40 dp rows are
+            // about the picture's height, so the card isn't taller than it.
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            if (r.favourite) Icons.Default.Star else Icons.Default.StarBorder,
+                            if (r.favourite) "Remove from favourites" else "Add to favourites",
+                            tint = if (r.favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                val labels = if (r.isWarmUp) r.muscles.map(::muscleLabel) else r.tags
-                if (labels.isNotEmpty()) {
-                    Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                }
-            }
-            // Two 40 dp buttons stack to about the picture's height, so the card isn't taller than it.
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        if (r.favourite) Icons.Default.Star else Icons.Default.StarBorder,
-                        if (r.favourite) "Remove from favourites" else "Add to favourites",
-                        tint = if (r.favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, if (r.isWarmUp) "Warm-up options" else "Recipe options") }
-                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(if (r.isWarmUp) "Edit note & muscles" else "Edit note & tags") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
-                        DropdownMenuItem(text = { Text("Reload picture & title") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; onRefresh() })
-                        DropdownMenuItem(text = { Text("Remove") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; onDelete() })
+                Row {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "${r.site} · $addedBy · ${formatDateTime(r.addedAt).substringBefore(",")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (r.note.isNotBlank()) {
+                            Text(r.note, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        val labels = if (r.isWarmUp) r.muscles.map(::muscleLabel) else r.tags
+                        if (labels.isNotEmpty()) {
+                            Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                        }
+                    }
+                    if (!r.isWarmUp) IconButton(onClick = onCopyIngredients, enabled = !copying, modifier = Modifier.size(40.dp)) {
+                        if (copying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.ContentCopy, "Copy ingredients", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, if (r.isWarmUp) "Warm-up options" else "Recipe options") }
+                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(if (r.isWarmUp) "Edit note & muscles" else "Edit note & tags") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
+                            DropdownMenuItem(text = { Text("Reload picture & title") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; onRefresh() })
+                            DropdownMenuItem(text = { Text("Remove") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; onDelete() })
+                        }
                     }
                 }
             }
