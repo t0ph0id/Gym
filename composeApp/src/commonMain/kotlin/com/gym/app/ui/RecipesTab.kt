@@ -87,6 +87,7 @@ import com.gym.app.RECIPE_TAG_SUGGESTIONS
 import com.gym.app.Recipe
 import com.gym.app.firstUrl
 import com.gym.app.formatDateTime
+import com.gym.app.instagramEmbed
 
 /** What the Saved tab is showing: recipes or warm-ups, search, filters and open dialogs. */
 class RecipesUi(private val vm: GymViewModel) {
@@ -98,6 +99,8 @@ class RecipesUi(private val vm: GymViewModel) {
     var muscle by mutableStateOf<String?>(null)
     var adding by mutableStateOf(false)
     var editing by mutableStateOf<Recipe?>(null)
+    /** The Instagram post whose caption is being read for its ingredients (its embed page). */
+    var readingCaption by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
     var searching by mutableStateOf(false)
     var tag by mutableStateOf<String?>(null)
@@ -137,7 +140,11 @@ fun LazyListScope.recipesTab(vm: GymViewModel, ui: RecipesUi, all: List<Recipe>)
         RecipeCard(
             r,
             copying = reading == r.id,
-            onCopyIngredients = { vm.recipes.copyIngredients(r) { clipboard.setText(AnnotatedString(it)) } },
+            onCopyIngredients = {
+                val post = instagramEmbed(r.url)
+                if (post != null) ui.readingCaption = post
+                else vm.recipes.copyIngredients(r) { clipboard.setText(AnnotatedString(it)) }
+            },
             addedBy = vm.nameOf(r.addedBy),
             onFavourite = { vm.recipes.toggleFavourite(r) },
             onEdit = { ui.editing = r },
@@ -234,6 +241,14 @@ fun RecipesDialogs(vm: GymViewModel, ui: RecipesUi, recipes: List<Recipe>) {
             ui.warmUps = warmUp
             vm.recipes.addFromText(link, if (warmUp) KIND_WARM_UP else KIND_RECIPE, muscles)
         }
+    }
+    ui.readingCaption?.let { post ->
+        val clipboard = LocalClipboardManager.current
+        CaptionDialog(post, onDismiss = { ui.readingCaption = null }, onFound = {
+            ui.readingCaption = null
+            clipboard.setText(AnnotatedString(it.joinToString("\n")))
+            vm.recipes.sayCopied(it.size)
+        })
     }
     ui.editing?.let { r ->
         val allTags = (RECIPE_TAG_SUGGESTIONS + recipes.flatMap { it.tags }).distinct()

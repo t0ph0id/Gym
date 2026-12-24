@@ -87,18 +87,22 @@ class Recipes internal constructor(
         ctx.scope.launch {
             try {
                 val found = withContext(Dispatchers.Default) { fetchIngredients(http, recipe.url) }
-                ctx.message.value = when {
-                    found == null -> "Couldn't load the page. Try again, or tap the recipe to open it"
-                    found.isEmpty() -> "No ingredients list found. Tap the recipe to open it"
+                when {
+                    found == null -> ctx.message.value = "Couldn't load the page. Try again, or tap the recipe to open it"
+                    found.isEmpty() -> ctx.message.value = "No ingredients list found. Tap the recipe to open it"
                     else -> {
                         copy(found.joinToString("\n"))
-                        if (found.size == 1) "Copied 1 ingredient" else "Copied ${found.size} ingredients"
+                        sayCopied(found.size)
                     }
                 }
             } finally {
                 readingIngredients.value = null
             }
         }
+    }
+
+    fun sayCopied(count: Int) {
+        ctx.message.value = if (count == 1) "Copied 1 ingredient" else "Copied $count ingredients"
     }
 
     fun save(recipe: Recipe) {
