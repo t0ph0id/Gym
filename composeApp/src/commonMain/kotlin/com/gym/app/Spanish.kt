@@ -124,6 +124,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Sign out?" to "¿Cerrar sesión?",
     "Workout data stored on this phone is cleared and the app restarts. Everything is still saved in your account." to
         "Se borran los datos guardados en este móvil y la app se reinicia. Todo sigue guardado en tu cuenta.",
+    "Getting a code… This needs internet." to "Obteniendo un código… Hace falta internet.",
     "Leave this pair?" to "¿Salir de esta pareja?",
     "You'll stop seeing your shared plans and workouts. The current pair code stops working; your partner gets a new one to invite you back." to
         "Dejarás de ver vuestros planes y entrenamientos compartidos. El código actual deja de funcionar; tu pareja recibe uno nuevo para volver a invitarte.",

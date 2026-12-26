@@ -29,6 +29,8 @@ data class UserProfile(
     val partnershipId: String? = null,
     /** Rest timer length after ticking a set; 0 = off. */
     val restSeconds: Int = 90,
+    /** The pair code you're joining with. The security rules check it, so it's saved before joining. */
+    val joinCode: String? = null,
 )
 
 @Serializable
@@ -52,7 +54,13 @@ data class Partnership(
      * first key). Linked setups share progress, personal bests and last weights.
      */
     val machineLinks: Map<String, String> = emptyMap(),
-)
+) {
+    /**
+     * Whether [uid] should make a new invite code: their partner left, which blanks it. The one who
+     * stays picks it, so the one who left never knows it.
+     */
+    fun needsCode(uid: String): Boolean = code.isEmpty() && members == listOf(uid)
+}
 
 /** A gym you train at, and the machine brands it has (weights differ between brands). */
 @Serializable

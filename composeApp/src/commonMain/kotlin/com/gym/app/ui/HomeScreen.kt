@@ -322,6 +322,11 @@ private fun PartnerCard(partnership: Partnership?, vm: GymViewModel) {
 @Composable
 fun PairCode(code: String) {
     val platform = com.gym.app.LocalAppPlatform.current
+    if (code.isEmpty()) {
+        // Your partner just left, or the pair is still loading.
+        Text(t("Getting a code… This needs internet."), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             code,
@@ -330,15 +335,13 @@ fun PairCode(code: String) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
-        if (code.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = {
-                platform.shareText(t("Join me on Gym: sign in, choose \"Join my partner\" and enter the code {0}", code))
-            }) {
-                Icon(Icons.Default.Share, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(t("Share"))
-            }
+        Spacer(Modifier.width(8.dp))
+        TextButton(onClick = {
+            platform.shareText(t("Join me on Gym: sign in, choose \"Join my partner\" and enter the code {0}", code))
+        }) {
+            Icon(Icons.Default.Share, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(t("Share"))
         }
     }
 }

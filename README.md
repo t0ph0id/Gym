@@ -187,8 +187,9 @@ bests and labels by time) and the data export.
 to the rules can't quietly open your data to others. It plays you, your partner, a stranger, someone
 joining with a code, an anonymous sign-in and nobody signed in, and checks who can read or change
 what: profiles, invite codes, joining and leaving a pair, and everything inside it. It also sends
-the same batched writes the app does (creating a pair with its gym and code, leaving with a fresh
-code) and checks a stranger can't add themselves and write in one batch. Python's standard
+the same batched writes the app does (creating a pair with its gym and code, leaving and retiring the
+code) and checks a stranger can't add themselves and write in one batch, and that someone who left
+can't come back without a new code. Python's standard
 library is all it needs.
 
 ```bash
@@ -211,7 +212,9 @@ git config core.hooksPath tools/git-hooks
 ```
 
 After changing `firestore.rules`, commit and push, and only then paste the rules into the Firebase
-console and publish them: publishing there isn't checked by anything.
+console and publish them: publishing there isn't checked by anything. When the app and the rules
+change together, as when joining began to need the saved code (`joinCode`), update both phones first:
+the new app works with the old rules, but an old app can't join or leave a pair under the new ones.
 
 ### One side and holds
 
