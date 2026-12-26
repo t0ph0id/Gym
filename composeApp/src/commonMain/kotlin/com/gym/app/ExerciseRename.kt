@@ -5,12 +5,15 @@ package com.gym.app
  * [weightKeys]), so a rename moves those keys too; these helpers are the pure part of that.
  */
 
-/** [key] under the new name if it belongs to [oldName] ("leg press~iso@home@gym80"), else unchanged. */
+/**
+ * [key] under the new name if it belongs to [oldName], in any version ("leg press~iso~rope@home@gym80",
+ * "leg press~hold@home"), else unchanged. After the name comes nothing, a version ("~") or a gym ("@").
+ */
 fun renameKey(key: String, oldName: String, newName: String): String {
     val old = exerciseKey(oldName)
     if (!key.startsWith(old)) return key
     val rest = key.substring(old.length)
-    val ours = rest.isEmpty() || rest.startsWith("@") || rest == "~iso" || rest.startsWith("~iso@")
+    val ours = rest.isEmpty() || rest.startsWith("@") || rest.startsWith("~")
     return if (ours) exerciseKey(newName) + rest else key
 }
 
@@ -22,6 +25,10 @@ fun LastWeights.renamed(oldName: String, newName: String) = LastWeights(
     last = last.renameKeys(oldName, newName),
     best = best.renameKeys(oldName, newName),
 )
+
+/** [Partnership.machineLinks] with the exercise renamed: a group's id is one of its keys, so both sides move. */
+fun renameLinks(links: Map<String, String>, oldName: String, newName: String): Map<String, String> =
+    links.renameKeys(oldName, newName).mapValues { renameKey(it.value, oldName, newName) }
 
 private fun String.isExercise(name: String) = exerciseKey(this) == exerciseKey(name)
 

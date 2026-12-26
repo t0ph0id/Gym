@@ -355,6 +355,10 @@ class GymRepository {
             val after = MachineNotes(before.notes.renameKeys(oldName, newName))
             if (after != before) writes += { it.set(doc.reference, after) }
         }
+        pairRef(pid).get().takeIf { it.exists }?.data<Partnership>()?.machineLinks?.let { before ->
+            val after = renameLinks(before, oldName, newName)
+            if (after != before) writes += { it.updateFields(pairRef(pid)) { "machineLinks" to after } }
+        }
         progressRef(pid).where { "exerciseKey" equalTo exerciseKey(oldName) }.get().documents.forEach { doc ->
             val p = doc.data<ProgressPoint>().renamed(oldName, newName)
             writes += { it.set(doc.reference, p) }
