@@ -95,7 +95,7 @@
   .ex:hover { background: var(--card-2); }
   .ex.sel { background: var(--card-2); box-shadow: inset 3px 0 0 var(--accent); }
   .ex .n { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ex .s { color: var(--text-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ex .s { color: var(--text-2); font-size: 11px; }
   .ex .v { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
   .ex .v small { display: block; font-size: 11px; color: var(--text-2); }
   .up { color: var(--good); } .dn { color: var(--down); } .new { color: var(--accent); }
@@ -154,6 +154,9 @@
     .bal .name.part { margin-top: 2px; }
     .bal .track { grid-column: 1; }
     .cal-grid, .cal-days { gap: 2px; }
+    .ex { grid-template-columns: minmax(0, 1fr) auto; }
+    .ex svg { display: none; }
+    .ex .n { white-space: normal; }
   }
 </style>
 </head>
@@ -466,7 +469,7 @@ function whoFor(row) {
 
 function rowMatches(r) {
   const q = state.query.trim().toLowerCase();
-  if (q && !(`${r.exercise} ${r.setup}`.toLowerCase().includes(q))) return false;
+  if (q && !(`${r.exercise} ${r.setup} ${r.one_side ? "one side" : ""}`.toLowerCase().includes(q))) return false;
   if (state.part && r.part !== state.part && !(state.part === r.muscle)) return false;
   const ts = whoFor(r).map(p => r.trend[p]);
   if (state.filter === "best") return ts.some(t => t.best_this_month);
@@ -517,7 +520,7 @@ function renderList() {
     });
     const last = r.points[r.points.length - 1];
     return `<div class="ex ${state.selected === r.id ? "sel" : ""}" data-row="${esc(r.id)}">
-      <div><div class="n">${esc(r.exercise)}</div><div class="s">${esc(r.setup || r.part)} · ${fmtDate(last.date)}</div></div>
+      <div><div class="n">${esc(r.exercise)}</div><div class="s">${esc([r.one_side ? "one side" : null, r.setup || r.part].filter(Boolean).join(" · "))} · ${fmtDate(last.date)}</div></div>
       ${spark(r)}
       <div class="v">${lines.join("<br>")}</div>
     </div>`;
