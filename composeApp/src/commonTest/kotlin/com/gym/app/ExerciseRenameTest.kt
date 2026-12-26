@@ -30,6 +30,30 @@ class ExerciseRenameTest {
     }
 
     @Test
+    fun everyVersionOfTheExerciseMoves() {
+        // Built the way the app stores them, so a new kind of version can't be forgotten here.
+        for (oneSide in listOf(false, true)) for (hold in listOf(false, true)) for (grip in listOf(null, "Rope", "Wide grip")) {
+            val old = weightKeys("My row", "home", "Gym80", oneSide, grip, hold)
+            val new = weightKeys("Cable row", "home", "Gym80", oneSide, grip, hold)
+            assertEquals(new, old.map { renameKey(it, "My row", "Cable row") })
+        }
+        val p = ProgressPoint(exercise = "My row", exerciseKey = "my row", setupKey = "my row~rope@home").renamed("My row", "Cable row")
+        assertEquals("cable row~rope@home", p.setupKey)
+    }
+
+    @Test
+    fun linkedMachinesStayLinked() {
+        val links = mapOf(
+            "my row~rope@home" to "my row~rope@home", "my row~rope@hotel" to "my row~rope@home",
+            "leg press@home" to "leg press@home", "leg press@hotel" to "leg press@home",
+        )
+        val r = renameLinks(links, "My row", "Cable row")
+        assertEquals(setOf("cable row~rope@home", "cable row~rope@hotel"), sameMachine("cable row~rope@hotel", r))
+        assertEquals(setOf("leg press@home", "leg press@hotel"), sameMachine("leg press@home", r))
+        assertEquals(links.size, r.size)
+    }
+
+    @Test
     fun workoutRenamesExerciseAndPersonalBests() {
         val w = Workout(
             exercises = listOf(WorkoutExercise(id = "a", name = "sled push"), WorkoutExercise(id = "b", name = "Leg press")),
