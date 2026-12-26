@@ -2,7 +2,10 @@ package com.gym.app.ui
 
 import com.gym.app.t
 import com.gym.app.Equipment
+import com.gym.app.UnlikelyWeight
 import com.gym.app.missingOnTick
+import com.gym.app.mostSoFar
+import com.gym.app.unlikelyWeight
 import com.gym.app.MissingSetValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,6 +107,10 @@ internal fun ExerciseCard(
     val active = workout.finishedAt == null
     val catalogEntry = findExercise(exercise.name)
     // A set being ticked that has no weight or reps: (as it was, as ticked, what's missing).
+    // A weight that looks mistyped, waiting for "is that right?"; and the ones already said to be right.
+    var doubted by remember { mutableStateOf<DoubtedWeight?>(null) }
+    var retype by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var trusted by remember { mutableStateOf(emptySet<Pair<String, Double?>>()) }
     var unfilled by remember { mutableStateOf<Triple<WorkoutSet, WorkoutSet, MissingSetValues>?>(null) }
     var showDetails by remember { mutableStateOf(false) }
     var editingSetup by remember { mutableStateOf(false) }
@@ -350,6 +357,14 @@ internal fun ExerciseCard(
                             }
                             if (ticked && !updated.warmUp && member == vm.uid) onTicked(updated)
                         }
+                        fun doubt(s: WorkoutSet, weight: Double?): UnlikelyWeight? =
+                            if (s.id to weight in trusted) null
+                            else unlikelyWeight(weight, memory.mostSoFar(member, exercise.name, s, theirs))
+                        fun tick(s: WorkoutSet, updated: WorkoutSet) {
+                            // Ticked without weight or reps: ask first.
+                            val missing = missingOnTick(updated, theirs, catalogEntry?.equipment == Equipment.Bodyweight)
+                            if (missing != null) unfilled = Triple(s, updated, missing) else save(s, updated)
+                        }
                         theirs.forEach { s ->
                             key(s.id) {
                                 SetRow(
@@ -358,13 +373,38 @@ internal fun ExerciseCard(
                                     unit = unit,
                                     onWarmUp = { vm.edits.setWarmUp(workout.id, s, it, theirs) },
                                     onRemove = { vm.edits.removeSet(workout.id, s) },
+                                    retype = retype?.takeIf { it.first == s.id }?.second ?: 0,
+                                    onWeightEdited = { before, after ->
+                                        // An unticked set is checked when it's ticked.
+                                        if (s.done && doubted == null) doubt(s, after)?.let { u -> doubted = DoubtedWeight(s.copy(weight = after), before, u) }
+                                    },
                                 ) { updated ->
-                                    // Ticked without weight or reps: ask first.
-                                    val missing = if (updated.done && !s.done)
-                                        missingOnTick(updated, theirs, catalogEntry?.equipment == Equipment.Bodyweight) else null
-                                    if (missing != null) unfilled = Triple(s, updated, missing) else save(s, updated)
+                                    if (updated.done && !s.done) {
+                                        val unlikely = doubt(s, updated.weight)
+                                        if (unlikely != null) doubted = DoubtedWeight(s, null, unlikely, ticked = updated) else tick(s, updated)
+                                    } else save(s, updated)
                                 }
                             }
+                        }
+                        doubted?.takeIf { it.set.uid == member }?.let { d ->
+                            UnlikelyWeightDialog(
+                                unlikely = d.unlikely,
+                                fixLabel = when {
+                                    d.ticked != null -> t("Change it")
+                                    d.before != null -> t("Back to {0} kg", formatWeight(d.before))
+                                    else -> t("Clear it")
+                                },
+                                onFix = {
+                                    doubted = null
+                                    if (d.ticked == null) vm.edits.updateSet(workout.id, d.set, d.set.copy(weight = d.before))
+                                    else retype = d.set.id to (retype?.second ?: 0) + 1
+                                },
+                                onKeep = {
+                                    doubted = null
+                                    trusted = trusted + (d.set.id to d.unlikely.weight)
+                                    d.ticked?.let { tick(d.set, it) }
+                                },
+                            )
                         }
                         unfilled?.takeIf { it.first.uid == member }?.let { (s, updated, missing) ->
                             MissingSetDialog(
@@ -529,3 +569,9 @@ internal fun FinishedExerciseCard(
         }
     }
 }
+
+/**
+ * A set whose weight looks mistyped. [ticked]: the set as it would be ticked, still to be saved; null when an
+ * already ticked set was edited, and then [before] is the weight to go back to.
+ */
+private data class DoubtedWeight(val set: WorkoutSet, val before: Double?, val unlikely: UnlikelyWeight, val ticked: WorkoutSet? = null)

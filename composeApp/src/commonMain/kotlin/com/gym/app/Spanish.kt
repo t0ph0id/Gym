@@ -293,6 +293,13 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Use {0} like set {1}" to "Usar {0} como en la serie {1}",
     "Add it myself" to "Lo añado yo",
     "Tick anyway" to "Marcar igualmente",
+    "{0} kg?" to "¿{0} kg?",
+    "That's a big jump. The most so far is {0} kg." to "Es un salto grande. Lo máximo hasta ahora son {0} kg.",
+    "That's very heavy. Is it right?" to "Es mucho peso. ¿Es correcto?",
+    "Change it" to "Cambiarlo",
+    "Clear it" to "Borrarlo",
+    "Back to {0} kg" to "Volver a {0} kg",
+    "It's right" to "Es correcto",
     "Same machine" to "Misma máquina",
     "Tick where {0} is on the identical machine. Their progress, bests and last weights are then shared." to
         "Marca dónde {0} está en la misma máquina. Así comparten progreso, récords y últimos pesos.",

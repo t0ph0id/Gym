@@ -96,6 +96,10 @@ internal fun SetRow(
     /** Tapping the set's number opens a menu: make it a warm-up (or working) set, or remove it. */
     onWarmUp: ((Boolean) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
+    /** Left the weight box with another weight in it: what it was, and what it is now. */
+    onWeightEdited: (Double?, Double?) -> Unit = { _, _ -> },
+    /** Goes up when the weight should be typed again: the next digits replace it. */
+    retype: Int = 0,
     onChange: (WorkoutSet) -> Unit,
 ) {
     // U11: TalkBack reads e.g. "Chris, set 2, weight in kilos, 80".
@@ -139,6 +143,8 @@ internal fun SetRow(
             decimal = true,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1.25f),
+            onLeave = { before, after -> onWeightEdited(parseWeight(before), parseWeight(after)) },
+            reselect = set.done to retype,
         )
         NumberField(
             value = set.reps?.toString().orEmpty(),
@@ -148,6 +154,7 @@ internal fun SetRow(
             decimal = false,
             highlight = if (set.done) accent else null,
             modifier = Modifier.weight(1f),
+            reselect = set.done,
         )
         Box(
             Modifier.size(44.dp)
@@ -182,15 +189,29 @@ internal fun NumberField(
     decimal: Boolean,
     highlight: Color?,
     modifier: Modifier = Modifier,
+    /** Focus left after its text changed: the text before and after. */
+    onLeave: (String, String) -> Unit = { _, _ -> },
+    /** When this changes (the set was ticked), the number counts as entered: the next digits replace it. */
+    reselect: Any? = null,
 ) {
     // TextFieldValue so the whole number is selected on focus: typing replaces the pre-filled value
     // (e.g. reps "10" -> type "8") instead of appending to it.
     var field by remember { mutableStateOf(TextFieldValue(value)) }
     val text = field.text
     var focused by remember { mutableStateOf(false) }
+    var textBefore by remember { mutableStateOf(value) }
     // A tap focuses the field and then places the cursor; keep the select-all from focusing instead.
     var selectAllPending by remember { mutableStateOf(false) }
     LaunchedEffect(value) { if (!focused) field = TextFieldValue(value) }
+    // Ticking leaves the box focused, so a tap would only move the cursor and the next number would be
+    // typed into the old one (22.5 and 25 -> 2252.5).
+    LaunchedEffect(reselect) {
+        if (focused) {
+            field = field.copy(selection = TextRange(0, field.text.length))
+            selectAllPending = true
+            textBefore = field.text
+        }
+    }
 
     val color = MaterialTheme.colorScheme.onSurface
     BasicTextField(
@@ -227,7 +248,9 @@ internal fun NumberField(
             if (it.isFocused && !focused) {
                 field = field.copy(selection = TextRange(0, field.text.length))
                 selectAllPending = true
+                textBefore = field.text
             }
+            if (!it.isFocused && focused && field.text != textBefore) onLeave(textBefore, field.text)
             focused = it.isFocused
         },
         decorationBox = { inner ->
