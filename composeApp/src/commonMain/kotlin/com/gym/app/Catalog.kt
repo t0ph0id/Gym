@@ -86,6 +86,7 @@ object Catalog {
             ex("Kettlebell floor press", Equipment.Kettlebell, "One-Arm_Kettlebell_Floor_Press")
             ex("Cable crossover", Equipment.Cable, "Cable_Crossover")
             ex("Chest press machine", Equipment.Machine, "Machine_Bench_Press")
+            ex("Incline chest press machine", Equipment.Machine, "Leverage_Incline_Chest_Press")
             ex("Pec deck", Equipment.Machine, "Butterfly")
             ex("Push-up", Equipment.Bodyweight, "Pushups")
             ex("Dips", Equipment.Bodyweight, "Dips_-_Chest_Version")
