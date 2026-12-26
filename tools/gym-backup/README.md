@@ -17,4 +17,4 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.gym.backup.plist
 launchctl bootout gui/$(id -u)/local.gym.backup
 ```
 
-A run takes about 3 minutes (one read per document). Test which files are kept: `../gym-mcp/.venv/bin/python -m unittest test_backup` in this folder.
+A run takes about 20 seconds (16 records read at a time). Tests: `../gym-mcp/.venv/bin/python -m unittest test_backup` in this folder.

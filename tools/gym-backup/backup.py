@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "gym-mcp"))
@@ -40,16 +41,32 @@ def plain(value):
     return value
 
 
-def dump(doc_ref):
-    """A document with its data and every subcollection, all the way down."""
-    snap = doc_ref.get()
-    out = {"id": doc_ref.id, "data": plain(snap.to_dict()) if snap.exists else None}
-    subs = {}
-    for coll in doc_ref.collections():
-        subs[coll.id] = [dump(d) for d in coll.list_documents()]
-    if subs:
-        out["collections"] = subs
-    return out
+def dump(doc_ref, workers=16):
+    """
+    A document with its data and every subcollection, all the way down. Read level by level, [workers]
+    records at a time: every set needs its own lookup, so one by one takes minutes. Any failed read
+    raises, so a backup is never missing something quietly.
+    """
+    def read(ref):
+        snap = ref.get()
+        return plain(snap.to_dict()) if snap.exists else None, list(ref.collections())
+
+    root = {"id": doc_ref.id}
+    level = [(doc_ref, root)]
+    with ThreadPoolExecutor(workers) as pool:
+        while level:
+            below = []  # (collection, the list its documents go in)
+            for (_, out), (data, colls) in zip(level, pool.map(read, [ref for ref, _ in level])):
+                out["data"] = data
+                if colls:
+                    out["collections"] = {c.id: [] for c in colls}
+                    below += [(c, out["collections"][c.id]) for c in colls]
+            level = []
+            for (_, docs), refs in zip(below, pool.map(lambda c: list(c[0].list_documents()), below)):
+                for ref in refs:
+                    docs.append({"id": ref.id})
+                    level.append((ref, docs[-1]))
+    return root
 
 
 def to_remove(names, days, weeks):

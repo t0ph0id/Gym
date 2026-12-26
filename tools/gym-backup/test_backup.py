@@ -1,13 +1,47 @@
-"""Which backups are kept. Run in this folder: ../gym-mcp/.venv/bin/python -m unittest test_backup"""
+"""What a backup holds and which ones are kept. Run in this folder: ../gym-mcp/.venv/bin/python -m unittest test_backup"""
 import datetime as dt
 import unittest
 
-from backup import to_remove
+from backup import dump, to_remove
 
 
 def names(first, count, step=1):
     d = dt.date.fromisoformat(first)
     return [f"gym-backup-{d - dt.timedelta(days=i * step)}.json" for i in range(count)]
+
+
+class Doc:
+    """A stand-in for a Firestore document: its data (None = only holds collections) and collections."""
+
+    def __init__(self, id, data, **collections):
+        self.id, self.data, self.subs = id, data, collections
+
+    def get(self):
+        if self.data == "fails":
+            raise OSError("no connection")
+        return type("Snap", (), {"exists": self.data is not None, "to_dict": lambda _: self.data})()
+
+    def collections(self):
+        return [type("Coll", (), {"id": k, "list_documents": lambda _, v=v: v})() for k, v in self.subs.items()]
+
+
+class Dumped(unittest.TestCase):
+    def test_every_level_in_order(self):
+        sets = [Doc(f"s{i}", {"weight": i}) for i in range(50)]
+        pair = Doc("pair", {"a": 1}, workouts=[Doc("w1", {"name": "Legs"}, sets=sets), Doc("w2", None, sets=[Doc("x", {})])], plans=[])
+        self.assertEqual(dump(pair), {
+            "id": "pair", "data": {"a": 1}, "collections": {
+                "workouts": [
+                    {"id": "w1", "data": {"name": "Legs"}, "collections": {"sets": [{"id": f"s{i}", "data": {"weight": i}} for i in range(50)]}},
+                    {"id": "w2", "data": None, "collections": {"sets": [{"id": "x", "data": {}}]}},
+                ],
+                "plans": [],
+            },
+        })
+
+    def test_a_failed_read_stops_the_backup(self):
+        with self.assertRaises(OSError):
+            dump(Doc("pair", {}, sets=[Doc("ok", {}), Doc("bad", "fails")]))
 
 
 class Kept(unittest.TestCase):
