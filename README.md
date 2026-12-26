@@ -138,7 +138,8 @@ You can also train on your own ("Just me") while staying paired.
     the next step up (1 kg for light dumbbells, 2.5 kg up to 50 kg, then 5 kg) in one tap.
 25. **Watch data:** watch sessions from Health Connect (Android) or Apple Health (iPhone) are matched
     to warm-up and cool-down cardio moves by kind and time, filling their minutes, calories and heart
-    rate. Cardio with no matching move is offered as a move to add. A finished workout can take
+    rate. Cardio with no matching move is offered as a move to add. A walk that starts and ends
+    during the workout counts as a treadmill walk (Fitbit saves those as plain walks). A finished workout can take
     calories and heart rate too. Calories are summed per app so two apps don't count twice.
 26. **Exercise photos:** tap a Start or Finish photo (or your own exercise's photo) to see it full
     screen; pinch or double-tap to zoom.

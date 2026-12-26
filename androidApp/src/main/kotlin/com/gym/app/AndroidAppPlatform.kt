@@ -81,6 +81,7 @@ class AndroidAppPlatform(private val activity: ComponentActivity) : AppPlatform 
                     source = appName(r.metadata.dataOrigin.packageName),
                     stats = stats(client, granted, r.startTime, r.endTime, prefer = r.metadata.dataOrigin.packageName),
                     cardio = cardioMove(r.exerciseType),
+                    walk = r.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
                 )
             }.sortedByDescending { it.start }
         }.getOrElse { emptyList() }

@@ -236,6 +236,24 @@ class CardioMatchTest {
         assertEquals(listOf(true to "Rowing machine"), m.fills.map { it.warmUp to it.move })
     }
 
+    @Test
+    fun aWalkDuringTheWorkoutIsATreadmillWalk() {
+        fun walk(from: Int, to: Int) = session(null, from, to).copy(title = "Walk", walk = true)
+        // To the gym, cooling down (offered), and home again.
+        val m = matchCardio(workout, sets, listOf(walk(-20, -5), walk(62, 69), walk(75, 90)), now = 95 * min)
+        assertTrue(m.fills.isEmpty())
+        assertEquals(listOf(Triple(false, "Treadmill walk", 7)), m.extras.map { Triple(it.warmUp, it.session.cardio, it.session.minutes) })
+        // 25 Dec 2026: warm-up on the stairs, 11 min on the treadmill, then left before tapping Finish.
+        val christmas = Workout(startedAt = 0, finishedAt = 94 * min, warmUp = Circuit(listOf("Stair climber")).withMinutes("Stair climber", 10))
+        val left = matchCardio(christmas, listOf(tick(1), tick(56)), listOf(walk(57, 68), walk(82, 99), walk(361, 411)), now = 840 * min)
+        assertEquals(listOf(Triple(false, "Treadmill walk", 11)), left.extras.map { Triple(it.warmUp, it.session.cardio, it.session.minutes) })
+        // A treadmill move waiting for its minutes is filled instead.
+        val planned = workout.copy(mobility = Circuit(listOf("Treadmill")))
+        assertEquals(listOf(false to "Treadmill"), matchCardio(planned, sets, listOf(walk(62, 69)), 80 * min).fills.map { it.warmUp to it.move })
+        // Other sessions without a machine stay out.
+        assertTrue(matchCardio(workout, sets, listOf(session(null, 62, 69)), 80 * min).extras.isEmpty())
+    }
+
     // ---- your days ----
 
     private val day = 86_400_000L

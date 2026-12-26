@@ -22,6 +22,9 @@ private val SAME_CARDIO = listOf(
     setOf("elliptical", "cross trainer", "crosstrainer", "elliptical trainer"),
 )
 
+/** What a walk recorded in the middle of a workout is taken for (a move in [MobilityCatalog]). */
+private const val GYM_WALK = "Treadmill walk"
+
 /** True when a move called [move] is the same cardio as a session of kind [cardio]. */
 fun sameCardio(move: String, cardio: String): Boolean {
     val a = exerciseKey(move)
@@ -36,6 +39,9 @@ fun sameCardio(move: String, cardio: String): Boolean {
  * whose kind is already in the workout with minutes are taken as logged already; the rest, with no
  * move of their kind at all, come back as [CardioMatches.extras], except those in [dismissed]
  * (session start times).
+ *
+ * A plain walk counts as [GYM_WALK] if all of it was during the workout. Otherwise it's more likely
+ * the way to or from the gym (perhaps begun before tapping Finish), and is left out.
  */
 fun matchCardio(
     workout: Workout,
@@ -51,7 +57,8 @@ fun matchCardio(
     var coolDown = workout.mobility
     val fills = mutableListOf<CardioFill>()
     val extras = mutableListOf<CardioExtra>()
-    for (session in sessions.filter { it.cardio != null }.sortedBy { it.start }) {
+    val cardio = sessions.map { if (it.cardio == null && it.walk && it.start >= workout.startedAt && it.end <= end) it.copy(cardio = GYM_WALK) else it }
+    for (session in cardio.filter { it.cardio != null }.sortedBy { it.start }) {
         val kind = session.cardio!!
         val early = session.start < middle
         fun open(c: Circuit) = c.exercises.firstOrNull { sameCardio(it, kind) && c.minutesFor(it) == null }

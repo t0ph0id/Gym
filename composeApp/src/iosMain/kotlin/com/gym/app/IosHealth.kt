@@ -113,6 +113,7 @@ internal class IosHealth {
                 source = w.sourceRevision.source.name,
                 stats = stats(start, end),
                 cardio = cardioMove(w.workoutActivityType, indoor),
+                walk = w.workoutActivityType == HKWorkoutActivityTypeWalking,
             )
         }.sortedByDescending { it.start }
     }
@@ -159,6 +160,7 @@ internal class IosHealth {
         HKWorkoutActivityTypeRowing -> "Rowing machine"
         HKWorkoutActivityTypeCycling -> if (indoor) "Exercise bike" else null
         HKWorkoutActivityTypeRunning -> if (indoor) "Treadmill" else null
+        HKWorkoutActivityTypeWalking -> if (indoor) "Treadmill walk" else null
         else -> null
     }
 
@@ -169,7 +171,7 @@ internal class IosHealth {
         HKWorkoutActivityTypeRowing -> "Rowing machine"
         HKWorkoutActivityTypeCycling -> if (indoor) "Exercise bike" else "Cycling"
         HKWorkoutActivityTypeRunning -> if (indoor) "Treadmill" else "Run"
-        HKWorkoutActivityTypeWalking -> "Walk"
+        HKWorkoutActivityTypeWalking -> if (indoor) "Treadmill walk" else "Walk"
         HKWorkoutActivityTypeHighIntensityIntervalTraining -> "HIIT"
         HKWorkoutActivityTypeTraditionalStrengthTraining -> "Strength training"
         HKWorkoutActivityTypeFunctionalStrengthTraining -> "Functional strength"

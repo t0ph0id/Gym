@@ -100,6 +100,8 @@ data class HealthSession(
      * the watch's exercise type; null for strength sessions, walks, runs and anything else.
      */
     val cardio: String? = null,
+    /** A walk with no machine named. Fitbit passes a treadmill walk on as one: see [matchCardio]. */
+    val walk: Boolean = false,
 ) {
     /** Rounded to the nearest minute, at least 1. */
     val minutes: Int get() = ((end - start + 30_000) / 60_000).toInt().coerceAtLeast(1)
