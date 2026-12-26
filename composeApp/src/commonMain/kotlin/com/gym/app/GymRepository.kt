@@ -104,6 +104,9 @@ class GymRepository {
         val invite = inviteRef(code).get()
         if (!invite.exists) return "No pair found with code $code"
         val pid = invite.data<Invite>().partnershipId
+        // The security rules let only someone holding the pair's current code read or join it.
+        val profile = userRef(uid).get().let { if (it.exists) it.data<UserProfile>() else UserProfile() }.copy(uid = uid, name = name)
+        userRef(uid).set(profile.copy(joinCode = code))
         // In a transaction, so two people joining at the same moment can't both get in.
         val problem = db.runTransaction {
             val snap = get(pairRef(pid))
@@ -120,38 +123,50 @@ class GymRepository {
             null
         }
         if (problem != null) return problem
-        userRef(uid).set(UserProfile(uid = uid, name = name, partnershipId = pid))
+        userRef(uid).set(profile.copy(partnershipId = pid, joinCode = null))
         return null
     }
 
     /**
+     * Gives a pair whose other member left a new invite code. In a transaction, so two phones of
+     * the same person don't each make one; needs internet.
+     */
+    suspend fun renewCode(pid: String, uid: String) {
+        var code: String
+        do {
+            code = newInviteCode()
+        } while (inviteRef(code).get(Source.SERVER).exists)
+        db.runTransaction {
+            val snap = get(pairRef(pid))
+            if (!snap.exists || !snap.data<Partnership>().needsCode(uid)) return@runTransaction
+            set(inviteRef(code), Invite(pid))
+            updateFields(pairRef(pid)) { "code" to code }
+        }
+    }
+
+    /**
      * Leaves the pair and retires its invite code, so the old code can't be used to join and read
-     * the remaining partner's history. Whoever stays gets a fresh code to invite someone new.
+     * the remaining partner's history. The code is left blank: the phone of whoever stays makes the
+     * new one ([renewCode]), so the one who left never knows it.
      */
     suspend fun leavePartnership(uid: String, profile: UserProfile) {
         val pid = profile.partnershipId ?: return
         val snap = pairRef(pid).get(Source.SERVER)
+        val batch = db.batch()
         if (snap.exists) {
             val pair = snap.data<Partnership>()
             val remaining = pair.members - uid
-            val batch = db.batch()
             if (pair.code.isNotEmpty()) batch.delete(inviteRef(pair.code))
-            var newCode = ""
-            if (remaining.isNotEmpty()) {
-                do {
-                    newCode = newInviteCode()
-                } while (inviteRef(newCode).get(Source.SERVER).exists)
-                batch.set(inviteRef(newCode), Invite(pid))
-            }
             val names: Map<String, String> = pair.names - uid
             batch.updateFields(pairRef(pid)) {
                 "members" to remaining
-                "code" to newCode
+                "code" to ""
                 "names" to names
             }
-            batch.commit()
         }
-        userRef(uid).set(profile.copy(partnershipId = null))
+        // With the rest, so the profile never points at a pair you're no longer in.
+        batch.set(userRef(uid), profile.copy(partnershipId = null, joinCode = null))
+        batch.commit()
     }
 
     // ---- plans ----

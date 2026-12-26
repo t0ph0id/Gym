@@ -15,12 +15,14 @@ import com.gym.app.state.RestTimer
 import com.gym.app.state.VmContext
 import com.gym.app.state.WorkoutEdits
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -112,6 +114,23 @@ class GymViewModel(private val repo: GymRepository = GymRepository()) : ViewMode
     private val ctx = VmContext(viewModelScope, repo, message, pid) { currentPid }
 
     val partnership: StateFlow<Partnership?> = ctx.perPair(null) { repo.partnership(it) }
+
+    init {
+        // Your partner left, which blanks the invite code: make a new one, trying again until online.
+        viewModelScope.launch {
+            partnership.collectLatest { pair ->
+                while (pair != null && pair.needsCode(uid)) {
+                    try {
+                        repo.renewCode(pair.id, uid)
+                        break // the new code arrives as the next value
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        delay(30_000)
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Fills in remembered weights and bests that a faulty save wiped (fixed in Dec 2026), once per

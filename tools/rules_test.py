@@ -238,15 +238,46 @@ def creating_a_pair_in_one_batch(c):
 
 @test
 def leaving_in_one_batch(c):
-    # What the app does (GymRepository.leavePartnership): retire the code, give the one who stays a
-    # new one, and remove yourself, in one batch.
+    # What the app does (GymRepository.leavePartnership): retire the code, leave it blank, remove
+    # yourself and clear your profile, in one batch.
     c.seed()
     c.expect(OK, c.partner.commit(
         ("delete", f"invites/{CODE}"),
-        ("set", "invites/NEW234", {"partnershipId": PID}),
-        ("update", f"partnerships/{PID}", {"members": [ME], "code": "NEW234", "names": {ME: "Chris"}}),
-    ), "leave with a fresh code for the partner")
+        ("update", f"partnerships/{PID}", {"members": [ME], "code": "", "names": {ME: "Chris"}}),
+        ("set", f"users/{PARTNER}", {"uid": PARTNER, "name": "G", "partnershipId": None}),
+    ), "leave, retiring the code")
     c.expect(DENIED, c.partner.get(f"partnerships/{PID}/workouts/w1"), "former partner reads workouts")
+    # ... then the phone of the one who stays makes the new code (GymRepository.renewCode).
+    c.expect(OK, c.me.commit(
+        ("set", "invites/NEW234", {"partnershipId": PID}),
+        ("update", f"partnerships/{PID}", {"code": "NEW234"}),
+    ), "the one who stays makes a new code")
+
+
+@test
+def a_former_partner_cant_come_back(c):
+    c.seed()
+    pair = f"partnerships/{PID}"
+    back = {"members": [ME, PARTNER], "names": {ME: "Chris", PARTNER: "G"}}
+    c.expect(DENIED, c.partner.update(pair, {"members": [ME], "names": {ME: "Chris"}, "code": "MINE23"}), "leaving with a code of their own")
+    c.expect(DENIED, c.partner.update(pair, {"members": [ME], "names": {ME: "Chris"}}), "leaving with the old code still in use")
+    c.expect(OK, c.partner.update(pair, {"members": [ME], "names": {ME: "Chris"}, "code": ""}), "leaving properly")
+    for code in ("", CODE, None):
+        c.expect(OK, c.partner.set(f"users/{PARTNER}", {"uid": PARTNER, "joinCode": code}), "write own profile")
+        c.expect(DENIED, c.partner.get(pair), f"reading the pair with code {code!r}")
+        c.expect(DENIED, c.partner.update(pair, back), f"rejoining with code {code!r}")
+    c.expect(OK, c.me.update(pair, {"code": "NEW234"}), "the one who stays makes a new code")
+    c.expect(DENIED, c.partner.update(pair, back), "rejoining without the new code")
+    c.expect(OK, c.partner.set(f"users/{PARTNER}", {"uid": PARTNER, "joinCode": "NEW234"}), "being given the new code")
+    c.expect(OK, c.partner.update(pair, back), "rejoining when invited back")
+
+
+@test
+def members_cant_add_others(c):
+    c.seed()
+    c.expect(DENIED, c.me.update(f"partnerships/{PID}", {"members": [ME, PARTNER, STRANGER]}), "member adds a third person")
+    c.seed(members=(ME,))
+    c.expect(DENIED, c.me.update(f"partnerships/{PID}", {"members": [ME, STRANGER]}), "member adds someone who has no code")
 
 
 @test
@@ -258,6 +289,7 @@ def no_sneaking_in_with_a_batch(c):
         ("set", f"partnerships/{PID}/workouts/w9", {"name": "x"}),
     ), "join a full pair and write a workout in one batch")
     c.seed(members=(ME,))
+    c.expect(OK, c.stranger.set(f"users/{STRANGER}", {"uid": STRANGER, "joinCode": CODE}), "save the code to own profile")
     c.expect(DENIED, c.stranger.commit(
         ("update", f"partnerships/{PID}", {"members": [ME, STRANGER], "names": {ME: "Chris", STRANGER: "S"}}),
         ("update", f"partnerships/{PID}", {"code": "MINE23"}),
@@ -276,6 +308,10 @@ def full_pair_is_private(c):
 @test
 def joining_a_pair_with_a_code(c):
     c.seed(members=(ME,))
+    c.expect(DENIED, c.newcomer.get(f"partnerships/{PID}"), "reading a half-full pair without its code")
+    c.expect(DENIED, c.newcomer.update(f"partnerships/{PID}", {
+        "members": [ME, NEWCOMER], "names": {ME: "Chris", NEWCOMER: "New"}}), "joining without the code")
+    c.expect(OK, c.newcomer.set(f"users/{NEWCOMER}", {"uid": NEWCOMER, "joinCode": CODE}), "save the code to own profile")
     c.expect(OK, c.newcomer.get(f"partnerships/{PID}"), "newcomer reads a half-full pair")
     c.expect(DENIED, c.newcomer.update(f"partnerships/{PID}", {
         "members": [ME, NEWCOMER], "names": {ME: "Chris", NEWCOMER: "New"}, "code": "MINE23"}),
@@ -320,7 +356,7 @@ def strangers_see_nothing_inside_the_pair(c):
 @test
 def leaving_removes_access(c):
     c.seed()
-    c.expect(OK, c.partner.update(f"partnerships/{PID}", {"members": [ME], "names": {ME: "Chris"}, "code": "NEW234"}),
+    c.expect(OK, c.partner.update(f"partnerships/{PID}", {"members": [ME], "names": {ME: "Chris"}, "code": ""}),
              "partner leaves")
     c.expect(DENIED, c.partner.get(f"partnerships/{PID}/workouts/w1"), "former partner reads workouts")
     c.expect(DENIED, c.partner.set(f"partnerships/{PID}/workouts/w1/sets/s1", {"weight": 1.0}), "former partner edits a set")

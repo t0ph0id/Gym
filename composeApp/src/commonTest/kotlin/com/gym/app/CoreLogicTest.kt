@@ -9,6 +9,16 @@ import kotlin.test.assertTrue
 class CoreLogicTest {
 
     @Test
+    fun onlyTheOneWhoStaysMakesANewCode() {
+        val left = Partnership(id = "p", code = "", members = listOf("me"))
+        assertTrue(left.needsCode("me"))
+        assertTrue(!left.needsCode("ex"))
+        assertTrue(!left.copy(code = "ABC234").needsCode("me"))
+        assertTrue(!left.copy(members = listOf("me", "new")).needsCode("me"))
+        assertTrue(!left.copy(members = emptyList()).needsCode("me"))
+    }
+
+    @Test
     fun exerciseKeyIgnoresCaseAndSpacing() {
         assertEquals("leg press", exerciseKey("  Leg Press "))
         assertEquals(exerciseKey("Leg press"), exerciseKey("LEG PRESS"))
