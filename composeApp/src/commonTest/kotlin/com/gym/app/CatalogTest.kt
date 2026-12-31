@@ -45,6 +45,19 @@ class CatalogTest {
     }
 
     @Test
+    fun weightStackAndPlateLoadedChestPressAreSeparateMachines() {
+        val stack = assertNotNull(Catalog.find("Chest press machine"), "renaming it would orphan its history")
+        val plates = assertNotNull(Catalog.find("Plate-loaded chest press machine"))
+        listOf(stack, plates).forEach {
+            assertEquals(Muscle.Chest, it.muscle)
+            assertEquals(Equipment.Machine, it.equipment)
+            assertEquals(Target.Chest, targetOf(it.name))
+            assertEquals(listOf(Target.Triceps, Target.FrontDelts), alsoWorks(it.name, Target.Chest))
+        }
+        assertTrue(stack.thumbnailUrl != plates.thumbnailUrl)
+    }
+
+    @Test
     fun everyMuscleGroupExceptOtherHasExercises() {
         Muscle.entries.filter { it != Muscle.Other }.forEach { m ->
             assertTrue(all.any { it.muscle == m }, "no exercises for $m")
