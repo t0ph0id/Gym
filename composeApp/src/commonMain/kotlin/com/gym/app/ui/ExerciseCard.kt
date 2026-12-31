@@ -421,8 +421,8 @@ internal fun ExerciseCard(
                         }
                         FlowRow {
                             TextButton(onClick = { vm.edits.addSet(workout, exercise, member, theirs) }) { Text(t("+ Set"), color = accent) }
-                            // Removes the last working set (a warm-up goes from its number's menu).
-                            val lastSet = theirs.lastOrNull { !it.warmUp } ?: theirs.lastOrNull()
+                            // Each − removes the last set of its own kind; any set can go from its number's menu.
+                            val lastSet = theirs.lastOrNull { !it.warmUp }
                             if (lastSet != null) {
                                 // Undo in the snackbar if it had anything in it.
                                 TextButton(onClick = { vm.edits.removeSet(workout.id, lastSet) }) {
@@ -431,6 +431,12 @@ internal fun ExerciseCard(
                             }
                             TextButton(onClick = { vm.edits.addWarmUpSet(workout, exercise, member, theirs) }) {
                                 Text(t("+ Warm-up"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            val lastWarmUp = theirs.lastOrNull { it.warmUp }
+                            if (lastWarmUp != null) {
+                                TextButton(onClick = { vm.edits.removeSet(workout.id, lastWarmUp) }) {
+                                    Text(t("− Warm-up"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }

@@ -373,6 +373,7 @@ internal val SPANISH: Map<String, String> = mapOf(
     "Make it a warm-up set" to "Hacerla serie de calentamiento",
     "Remove set" to "Quitar serie",
     "+ Warm-up" to "+ Calentamiento",
+    "− Warm-up" to "− Calentamiento",
     "warm-up" to "calentamiento",
     "{0} · {1}, warm-up" to "{0} · {1}, calentamiento",
     "Circuit with next" to "En circuito con el siguiente",
