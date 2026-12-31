@@ -87,10 +87,12 @@ object Catalog {
             ex("Cable crossover", Equipment.Cable, "Cable_Crossover")
             // The weight-stack (cable) one. Weights and history are keyed by the name, so it keeps it.
             ex("Chest press machine", Equipment.Machine, "Machine_Bench_Press")
+            // Pictured with the plate-loaded one: the same movement.
             ex("Incline chest press machine", Equipment.Machine, "Leverage_Incline_Chest_Press")
             ex("Pec deck", Equipment.Machine, "Butterfly")
             // Listed last, so Suggest a plan prefers a different movement to go with the weight-stack one.
             ex("Plate-loaded chest press machine", Equipment.Machine, "Leverage_Chest_Press")
+            ex("Plate-loaded incline chest press machine", Equipment.Machine, "Leverage_Incline_Chest_Press")
             ex("Push-up", Equipment.Bodyweight, "Pushups")
             ex("Dips", Equipment.Bodyweight, "Dips_-_Chest_Version")
             ex("Smith bench press", Equipment.Smith, "Smith_Machine_Bench_Press")
