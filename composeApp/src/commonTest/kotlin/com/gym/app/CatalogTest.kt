@@ -58,6 +58,16 @@ class CatalogTest {
     }
 
     @Test
+    fun inclineChestPressHasAPlateLoadedMachineToo() {
+        assertNotNull(Catalog.find("Incline chest press machine"), "renaming it would orphan its history")
+        val plates = assertNotNull(Catalog.find("Plate-loaded incline chest press machine"))
+        assertEquals(Equipment.Machine, plates.equipment)
+        assertEquals(Target.Chest, targetOf(plates.name))
+        assertNotNull(plates.thumbnailUrl)
+        assertTrue(plates.instructions.isNotEmpty())
+    }
+
+    @Test
     fun everyMuscleGroupExceptOtherHasExercises() {
         Muscle.entries.filter { it != Muscle.Other }.forEach { m ->
             assertTrue(all.any { it.muscle == m }, "no exercises for $m")
