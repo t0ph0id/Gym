@@ -19,6 +19,8 @@ import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSData
 import platform.Foundation.writeToURL
 import platform.Foundation.create
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
@@ -29,6 +31,7 @@ import platform.PhotosUI.PHPickerViewController
 import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
@@ -219,13 +222,27 @@ class IosAppPlatform : AppPlatform {
         top.presentViewController(sheet, animated = true, completion = null)
     }
 
-    // ---- text shared into the app (needs a share extension; not there yet) ----
+    // ---- text shared into the app (Share → Gym) ----
 
-    override val canReceiveShares: Boolean get() = false
-    private val shared = MutableStateFlow<String?>(null)
+    // ShareExtension (in iosApp) leaves links in storage shared with the app, oldest first, then opens
+    // Gym. More than one can be waiting, if Gym didn't open or nobody was signed in.
+    private val sharedDefaults = NSUserDefaults(suiteName = APP_GROUP)
+    private val shared = MutableStateFlow(waitingShares().firstOrNull())
     override val sharedText: StateFlow<String?> = shared
+
+    init {
+        NSNotificationCenter.defaultCenter.addObserverForName(
+            UIApplicationDidBecomeActiveNotification, `object` = null, queue = NSOperationQueue.mainQueue,
+        ) { _ -> shared.value = waitingShares().firstOrNull() }
+    }
+
+    private fun waitingShares(): List<String> =
+        sharedDefaults.stringArrayForKey(SHARED_TEXTS).orEmpty().filterIsInstance<String>()
+
     override fun consumeSharedText() {
-        shared.value = null
+        val rest = waitingShares().drop(1)
+        sharedDefaults.setObject(rest, forKey = SHARED_TEXTS)
+        shared.value = rest.firstOrNull()
     }
 
     // ---- per-phone settings and light/dark ----
@@ -270,6 +287,9 @@ class IosAppPlatform : AppPlatform {
 
     private companion object {
         const val REST_ID = "rest"
+        // Both the same as in ShareExtension/ShareViewController.swift.
+        const val APP_GROUP = "group.com.t0ph0id.gym"
+        const val SHARED_TEXTS = "sharedTexts"
         const val SETTINGS_PREFIX = "gym_"
     }
 }

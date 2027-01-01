@@ -14,7 +14,33 @@
 		63A4709993AEE0C127F634AB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 42A17EB741CF291FBBE55653 /* FirebaseAuth */; };
 		6D9D159709E15A4A8275CBC8 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = E7D98614934D969A7697EE00 /* FirebaseFirestore */; };
 		CA4CA31CBCF92AB43761AE41 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = DF9E8AC45D159DBB090718EF /* GoogleSignIn */; };
+		5A4E00000000000000000016 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4E00000000000000000001 /* ShareViewController.swift */; };
+		5A4E00000000000000000017 /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5A4E00000000000000000002 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5A4E00000000000000000012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A4E00000000000000000006;
+			remoteInfo = ShareExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5A4E00000000000000000010 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5A4E00000000000000000017 /* ShareExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		D2A57DC1D883FD21FB995169 /* Gym.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gym.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -24,6 +50,10 @@
 		E7492242B9B4886C92A608A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A03 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A04 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		5A4E00000000000000000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		5A4E00000000000000000002 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A4E00000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A4E00000000000000000004 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,6 +67,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A4E00000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -44,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				806D80EDDD6DC26EFD52A013 /* iosApp */,
+				5A4E00000000000000000005 /* ShareExtension */,
 				50CF74D469E6088F9EB7D00E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,10 +98,21 @@
 			path = iosApp;
 			sourceTree = "<group>";
 		};
+		5A4E00000000000000000005 /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				5A4E00000000000000000001 /* ShareViewController.swift */,
+				5A4E00000000000000000003 /* Info.plist */,
+				5A4E00000000000000000004 /* ShareExtension.entitlements */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
 		50CF74D469E6088F9EB7D00E /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				D2A57DC1D883FD21FB995169 /* Gym.app */,
+				5A4E00000000000000000002 /* ShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,11 +128,13 @@
 				9E944D6C5C24879454CC60B2 /* Sources */,
 				1AE019FD444C28C0FB4AD06F /* Frameworks */,
 				F945002E4E3747FAC4979CBA /* Resources */,
+				5A4E00000000000000000010 /* Embed App Extensions */,
 				B6C2B2DDE11C7EB804B4522B /* Firebase config */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5A4E00000000000000000011 /* PBXTargetDependency */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -94,6 +145,23 @@
 			productName = iosApp;
 			productReference = D2A57DC1D883FD21FB995169 /* Gym.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5A4E00000000000000000006 /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A4E00000000000000000013 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
+			buildPhases = (
+				5A4E00000000000000000007 /* Sources */,
+				5A4E00000000000000000008 /* Frameworks */,
+				5A4E00000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShareExtension;
+			productName = ShareExtension;
+			productReference = 5A4E00000000000000000002 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -124,6 +192,7 @@
 			projectRoot = "";
 			targets = (
 				42AEFBAE01D2DFD981F7DA7D /* iosApp */,
+				5A4E00000000000000000006 /* ShareExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -135,6 +204,13 @@
 			files = (
 				D0317420F376B6D550DD3011 /* Assets.xcassets in Resources */,
 				A1B2C3D4E5F6071829304A01 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A4E00000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,7 +253,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# GoogleService-Info.plist isn't in git. If it's there, copy it into the app and register\n# Google sign-in's return URL (its REVERSED_CLIENT_ID) in the built Info.plist.\nPLIST=\"${SRCROOT}/iosApp/GoogleService-Info.plist\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"warning: iosApp/iosApp/GoogleService-Info.plist is missing; the app will show Firebase setup instructions.\"\n  exit 0\nfi\ncp \"$PLIST\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\nREVERSED=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$PLIST\" 2>/dev/null)\nif [ -n \"$REVERSED\" ]; then\n  INFO=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  /usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$INFO\" >/dev/null 2>&1 || true\n  /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes array\" -c \"Add :CFBundleURLTypes:0 dict\" \\\n    -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED\" \"$INFO\"\nelse\n  echo \"warning: GoogleService-Info.plist has no REVERSED_CLIENT_ID; enable Google sign-in in Firebase and download it again.\"\nfi\n";
+			shellScript = "# GoogleService-Info.plist isn't in git. If it's there, copy it into the app and register\n# Google sign-in's return URL (its REVERSED_CLIENT_ID) in the built Info.plist.\nPLIST=\"${SRCROOT}/iosApp/GoogleService-Info.plist\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"warning: iosApp/iosApp/GoogleService-Info.plist is missing; the app will show Firebase setup instructions.\"\n  exit 0\nfi\ncp \"$PLIST\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\nREVERSED=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$PLIST\" 2>/dev/null)\nif [ -n \"$REVERSED\" ]; then\n  INFO=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  /usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes:1\" \"$INFO\" >/dev/null 2>&1 || true\n  /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:1 dict\" \\\n    -c \"Add :CFBundleURLTypes:1:CFBundleURLSchemes array\" -c \"Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $REVERSED\" \"$INFO\"\nelse\n  echo \"warning: GoogleService-Info.plist has no REVERSED_CLIENT_ID; enable Google sign-in in Firebase and download it again.\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -191,7 +267,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A4E00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A4E00000000000000000016 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5A4E00000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A4E00000000000000000006 /* ShareExtension */;
+			targetProxy = 5A4E00000000000000000012 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		A1B2C3D4E5F6071829304A02 /* InfoPlist.strings */ = {
@@ -311,6 +403,56 @@
 			};
 			name = Release;
 		};
+		5A4E00000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.t0ph0id.gym.share;
+				PRODUCT_NAME = ShareExtension;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5A4E00000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.t0ph0id.gym.share;
+				PRODUCT_NAME = ShareExtension;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -328,6 +470,15 @@
 			buildConfigurations = (
 				4B31FC737F45AD4B4E86B0FC /* Debug */,
 				715FB83D92EC3BF822F73DCE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A4E00000000000000000013 /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A4E00000000000000000014 /* Debug */,
+				5A4E00000000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

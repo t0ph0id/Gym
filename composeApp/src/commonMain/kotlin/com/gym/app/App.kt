@@ -129,9 +129,11 @@ private fun Root(vm: GymViewModel) {
     // A link shared into Gym (Share → Gym): save it once you're in your pair, then show Recipes.
     val shared by platform.sharedText.collectAsState()
     val paired = session.profile?.partnershipId != null
-    LaunchedEffect(shared, paired) {
+    val asking by vm.sharedLink.collectAsState()
+    LaunchedEffect(shared, paired, asking == null) {
         val text = shared ?: return@LaunchedEffect
-        if (!paired) return@LaunchedEffect
+        // One at a time: the next waits until the one on screen is saved or dismissed.
+        if (!paired || asking != null) return@LaunchedEffect
         platform.consumeSharedText()
         // Saved once you've said what it is (recipe or warm-up).
         vm.sharedLink.value = text

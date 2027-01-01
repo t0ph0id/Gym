@@ -42,6 +42,18 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- CFBundleURLTypes (Google sign-in's return URL) is added at build time from GoogleService-Info.plist. -->
+	<!-- Lets ShareExtension open Gym. Google sign-in's return URL is added after it at build time, from
+	     GoogleService-Info.plist. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.t0ph0id.gym</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.t0ph0id.gym</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

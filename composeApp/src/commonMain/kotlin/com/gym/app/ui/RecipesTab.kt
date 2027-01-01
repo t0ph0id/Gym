@@ -183,11 +183,9 @@ private fun RecipesHeader(ui: RecipesUi, recipes: List<Recipe>) {
             Spacer(Modifier.width(6.dp))
             Text("Add a $what link")
         }
-        // How to add one, until the list has something in it: sharing in from another app where Gym
-        // can receive shares (not on iPhone yet: that needs a share extension), else copying the link.
+        // How to add one, until the list has something in it.
         if (recipes.isEmpty()) Text(
-            if (com.gym.app.LocalAppPlatform.current.canReceiveShares) "Tip: on a $what in Chrome, Instagram or any app, tap Share → Gym."
-            else "Tip: copy a $what's link (Share → Copy Link), then tap Add a $what link and paste it.",
+            "Tip: on a $what in your browser, Instagram or any app, tap Share → Gym.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
